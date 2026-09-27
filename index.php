@@ -17,5 +17,11 @@ Kirby::plugin('garzelice/social', [
                 'label' => fn (?string $label = null) => $label,
             ],
         ],
+        'telegram-preview' => [
+            'props' => [
+                'channel' => fn (array $channel = []) => $channel,
+                'label' => fn (?string $label = null) => $label,
+            ],
+        ],
     ],
 ]);

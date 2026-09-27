@@ -9,6 +9,74 @@ const account = {
 	avatar: null
 };
 
+/**
+ * Global Telegram channel the preview is rendered for
+ *
+ * Can be overridden per section in the blueprint
+ * (`channel: { name: …, avatar: … }`)
+ */
+const channel = {
+	name: "Garzelice",
+	subtitle: "Kanal",
+	avatar: null
+};
+
+/**
+ * Static texts the previews need, which the Panel has no translation for
+ */
+const labels = {
+	composer: "Nachricht schreiben",
+	empty: "Noch keine Nachricht"
+};
+
+/**
+ * Turns Panel file objects into previewable images
+ */
+const normalizeImages = (images) => {
+	if (Array.isArray(images) === false) {
+		return [];
+	}
+
+	return images
+		.map((image) => ({
+			alt: image.text ?? image.filename ?? "",
+			src: image.image?.url ?? image.url ?? null
+		}))
+		.filter((image) => image.src);
+};
+
+/**
+ * Truncation handling shared by the caption and the message text
+ *
+ * Sections provide a `text` computed and render a `ref="text"` element
+ */
+const clamp = {
+	data() {
+		return {
+			expanded: false,
+			isTruncated: false
+		};
+	},
+	watch: {
+		text() {
+			this.expanded = false;
+			this.$nextTick(this.measure);
+		}
+	},
+	mounted() {
+		this.$nextTick(this.measure);
+	},
+	methods: {
+		measure() {
+			const element = this.$refs.text;
+
+			this.isTruncated =
+				element !== undefined &&
+				element.scrollHeight > element.clientHeight + 1;
+		}
+	}
+};
+
 panel.plugin("garzelice/social", {
 	fields: {
 		"social-overwrite": {
@@ -117,13 +185,13 @@ panel.plugin("garzelice/social", {
 						<p class="k-instagram-caption">
 							<strong class="k-instagram-handle">{{ profile.handle }}</strong>
 							<span
-								v-if="caption"
-								ref="caption"
+								v-if="text"
+								ref="text"
 								class="k-instagram-caption-text"
 								:class="{ 'k-instagram-caption-clamped': isTruncated && !expanded }"
-							>{{ caption }}</span>
+							>{{ text }}</span>
 							<button
-								v-if="caption && isTruncated && !expanded"
+								v-if="text && isTruncated && !expanded"
 								type="button"
 								class="k-instagram-more"
 								@click="expanded = true"
@@ -132,6 +200,7 @@ panel.plugin("garzelice/social", {
 					</article>
 				</k-section>
 			`,
+			mixins: [clamp],
 			props: {
 				account: {
 					type: Object,
@@ -145,13 +214,11 @@ panel.plugin("garzelice/social", {
 			},
 			data() {
 				return {
-					current: 0,
-					expanded: false,
-					isTruncated: false
+					current: 0
 				};
 			},
 			computed: {
-				caption() {
+				text() {
 					const value = this.overwrite
 						? this.content.instagram_caption
 						: this.content.text;
@@ -176,34 +243,18 @@ panel.plugin("garzelice/social", {
 					};
 				},
 				slides() {
-					const images = this.overwrite
-						? this.content.instagram_images
-						: this.content.images;
-
-					if (Array.isArray(images) === false) {
-						return [];
-					}
-
-					return images
-						.map((image) => ({
-							alt: image.text ?? image.filename ?? "",
-							src: image.image?.url ?? image.url ?? null
-						}))
-						.filter((image) => image.src);
+					return normalizeImages(
+						this.overwrite
+							? this.content.instagram_images
+							: this.content.images
+					);
 				}
 			},
 			watch: {
-				caption() {
-					this.expanded = false;
-					this.$nextTick(this.measure);
-				},
 				slides() {
 					this.current = 0;
 					this.$nextTick(this.measure);
 				}
-			},
-			mounted() {
-				this.$nextTick(this.measure);
 			},
 			methods: {
 				goTo(index) {
@@ -214,13 +265,176 @@ panel.plugin("garzelice/social", {
 					}
 
 					this.current = (index + total) % total;
-				},
-				measure() {
-					const element = this.$refs.caption;
+				}
+			}
+		},
+		"telegram-preview": {
+			template: `
+				<k-section :label="label" class="k-telegram-preview">
+					<article class="k-telegram-chat">
+						<header class="k-telegram-chat-header">
+							<span class="k-telegram-avatar">
+								<img
+									v-if="profile.avatar"
+									:src="profile.avatar"
+									alt=""
+								/>
+								<span v-else>{{ initials }}</span>
+							</span>
+							<span class="k-telegram-identity">
+								<strong class="k-telegram-name">{{ profile.name }}</strong>
+								<small class="k-telegram-subtitle">{{ profile.subtitle }}</small>
+							</span>
+							<k-icon class="k-telegram-menu" type="dots" />
+						</header>
 
-					this.isTruncated =
-						element !== undefined &&
-						element.scrollHeight > element.clientHeight + 1;
+						<div class="k-telegram-messages">
+							<div
+								v-if="text || slides.length"
+								class="k-telegram-bubble"
+								:class="{ 'k-telegram-bubble-media': slides.length }"
+							>
+								<div
+									v-if="slides.length"
+									class="k-telegram-media"
+									:class="'k-telegram-media-' + layout"
+								>
+									<figure
+										v-for="(slide, index) in media"
+										:key="slide.src + index"
+										class="k-telegram-slide"
+									>
+										<k-image-frame
+											:src="slide.src"
+											:alt="slide.alt"
+											cover
+											:ratio="slide.ratio"
+										/>
+										<span v-if="slide.hidden" class="k-telegram-slide-hidden">
+											+{{ slide.hidden }}
+										</span>
+									</figure>
+								</div>
+
+								<div class="k-telegram-body">
+									<p v-if="text" class="k-telegram-text">
+										<span
+											ref="text"
+											class="k-telegram-text-content"
+											:class="{ 'k-telegram-text-clamped': isTruncated && !expanded }"
+										>{{ text }}</span>
+										<button
+											v-if="isTruncated && !expanded"
+											type="button"
+											class="k-telegram-more"
+											@click="expanded = true"
+										>{{ $t("more") }}</button>
+									</p>
+
+									<span class="k-telegram-time">{{ time }}</span>
+								</div>
+							</div>
+
+							<p v-else class="k-telegram-empty">
+								<k-icon type="chat" />
+								<span>{{ labels.empty }}</span>
+							</p>
+						</div>
+
+						<div class="k-telegram-composer">
+							<span class="k-telegram-composer-text">
+								{{ labels.composer }}
+							</span>
+							<k-icon type="plane" />
+						</div>
+					</article>
+				</k-section>
+			`,
+			mixins: [clamp],
+			props: {
+				channel: {
+					type: Object,
+					default: () => ({})
+				},
+				content: {
+					type: Object,
+					default: () => ({})
+				},
+				label: String
+			},
+			data() {
+				return {
+					time: ""
+				};
+			},
+			computed: {
+				text() {
+					const value = this.overwrite
+						? this.content.telegram_text
+						: this.content.text;
+
+					return typeof value === "string" ? value : "";
+				},
+				initials() {
+					return String(this.profile.name ?? "")
+						.slice(0, 2)
+						.toUpperCase();
+				},
+				labels() {
+					return labels;
+				},
+				layout() {
+					return ["one", "two", "three", "grid"][
+						Math.min(this.slides.length, 4) - 1
+					] ?? "one";
+				},
+				media() {
+					const count = this.slides.length;
+					const shown = Math.min(count, 4);
+
+					return this.slides.slice(0, shown).map((slide, index) => ({
+						...slide,
+						hidden:
+							index === shown - 1 && count > shown ? count - shown : 0,
+						ratio:
+							count === 1
+								? "4/3"
+								: count === 3 && index === 0
+									? "3/2"
+									: "1/1"
+					}));
+				},
+				overwrite() {
+					return this.content.telegram_overwrite === true;
+				},
+				profile() {
+					return {
+						...channel,
+						...this.channel
+					};
+				},
+				slides() {
+					return normalizeImages(
+						this.overwrite
+							? this.content.telegram_images
+							: this.content.images
+					);
+				}
+			},
+			watch: {
+				slides() {
+					this.$nextTick(this.measure);
+				}
+			},
+			mounted() {
+				this.time = this.clock();
+			},
+			methods: {
+				clock() {
+					return new Date().toLocaleTimeString([], {
+						hour: "2-digit",
+						minute: "2-digit"
+					});
 				}
 			}
 		}
