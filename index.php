@@ -9,4 +9,13 @@ Kirby::plugin('garzelice/social', [
             ],
         ],
     ],
+
+    'sections' => [
+        'instagram-preview' => [
+            'props' => [
+                'account' => fn (array $account = []) => $account,
+                'label' => fn (?string $label = null) => $label,
+            ],
+        ],
+    ],
 ]);
