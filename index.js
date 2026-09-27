@@ -48,17 +48,77 @@ const normalizeImages = (images) => {
 
 const asText = (value) => (typeof value === "string" ? value : "");
 
+const entities = {
+	amp: "&",
+	apos: "'",
+	gt: ">",
+	hellip: "…",
+	lt: "<",
+	mdash: "—",
+	nbsp: " ",
+	ndash: "–",
+	quot: '"'
+};
+
+const decodeEntities = (value) =>
+	value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, code) => {
+		if (code[0] === "#") {
+			const point =
+				code[1] === "x" || code[1] === "X"
+					? parseInt(code.slice(2), 16)
+					: parseInt(code.slice(1), 10);
+
+			return Number.isNaN(point) === false && point <= 0x10ffff
+				? String.fromCodePoint(point)
+				: entity;
+		}
+
+		return entities[code.toLowerCase()] ?? entity;
+	});
+
+/**
+ * The writer and list fields of the textual blocks store HTML, while
+ * Instagram and Telegram only accept plain text
+ */
+const htmlToText = (value) => {
+	const html = asText(value);
+
+	if (html === "") {
+		return "";
+	}
+
+	return decodeEntities(
+		html
+			// whitespace between tags is never content
+			.replace(/>\s+</g, "><")
+			.replace(/<br\s*\/?>/gi, "\n")
+			// every item of a list starts a new line
+			.replace(/<li[^>]*>/gi, "\n")
+			.replace(/<\/(?:p|div|h[1-6]|blockquote|pre)>/gi, "\n\n")
+			.replace(/<[^>]*>/g, "")
+	)
+		.replace(/^[^\S\n]+/gm, "")
+		.replace(/[^\S\n]+$/gm, "")
+		.replace(/\n{3,}/g, "\n\n")
+		.trim();
+};
+
 /**
  * Text of a block, with the items of a list block kept on their own lines
  */
 const blockText = (block) => {
 	const value = block?.content?.text;
-	const lines = Array.isArray(value) === true ? value : [value];
 
-	return lines
-		.map((line) => asText(line).trim())
-		.filter((line) => line !== "")
-		.join("\n");
+	// the panel sends the items of a list as an array …
+	if (Array.isArray(value) === true) {
+		return value
+			.map((line) => asText(line).trim())
+			.filter((line) => line !== "")
+			.join("\n");
+	}
+
+	// … and everything else as html
+	return htmlToText(value);
 };
 
 /**
@@ -127,14 +187,6 @@ const flattenBlocks = (blocks) => {
 
 	return { text: text.join("\n\n"), images, files };
 };
-
-/**
- * Content a preview renders when a platform overwrites the composer
- */
-const platformSource = (content, text, images) => ({
-	text: asText(content[text]),
-	images: normalizeImages(content[images])
-});
 
 /**
  * Truncation handling shared by the caption and the message text
@@ -326,9 +378,6 @@ panel.plugin("garzelice/social", {
 				isCarousel() {
 					return this.slides.length > 1;
 				},
-				overwrite() {
-					return this.content.instagram_overwrite === true;
-				},
 				profile() {
 					return {
 						...account,
@@ -339,13 +388,18 @@ panel.plugin("garzelice/social", {
 					return this.source.images;
 				},
 				source() {
-					return this.overwrite === true
-						? platformSource(
-								this.content,
-								"instagram_caption",
-								"instagram_images"
-							)
-						: flattenBlocks(this.content.blocks);
+					const blocks = flattenBlocks(this.content.blocks);
+
+					return {
+						text:
+							this.content.instagram_text_overwrite === true
+								? asText(this.content.instagram_caption)
+								: blocks.text,
+						images:
+							this.content.instagram_images_overwrite === true
+								? normalizeImages(this.content.instagram_images)
+								: blocks.images
+					};
 				}
 			},
 			watch: {
@@ -492,9 +546,6 @@ panel.plugin("garzelice/social", {
 									: "1/1")
 					}));
 				},
-				overwrite() {
-					return this.content.telegram_overwrite === true;
-				},
 				profile() {
 					return {
 						...channel,
@@ -505,13 +556,18 @@ panel.plugin("garzelice/social", {
 					return this.source.images;
 				},
 				source() {
-					return this.overwrite === true
-						? platformSource(
-								this.content,
-								"telegram_text",
-								"telegram_images"
-							)
-						: flattenBlocks(this.content.blocks);
+					const blocks = flattenBlocks(this.content.blocks);
+
+					return {
+						text:
+							this.content.telegram_text_overwrite === true
+								? asText(this.content.telegram_text)
+								: blocks.text,
+						images:
+							this.content.telegram_images_overwrite === true
+								? normalizeImages(this.content.telegram_images)
+								: blocks.images
+					};
 				}
 			},
 			watch: {
