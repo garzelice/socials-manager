@@ -6,6 +6,7 @@ Kirby::plugin('garzelice/social', [
             'extends' => 'toggle',
             'props' => [
                 'copy' => fn (array $copy = []) => $copy,
+                'source' => fn (?string $source = 'blocks') => $source,
             ],
         ],
     ],

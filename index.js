@@ -5,7 +5,7 @@
  * (`account: { handle: …, avatar: … }`)
  */
 const account = {
-	handle: "garzelice",
+	handle: "mauzen.festival",
 	avatar: null
 };
 
@@ -16,8 +16,8 @@ const account = {
  * (`channel: { name: …, avatar: … }`)
  */
 const channel = {
-	name: "Garzelice",
-	subtitle: "Kanal",
+	name: "Mauzen Festival",
+	subtitle: "3 subscribers",
 	avatar: null
 };
 
@@ -38,12 +38,103 @@ const normalizeImages = (images) => {
 	}
 
 	return images
+		.filter((image) => image !== null && image !== undefined)
 		.map((image) => ({
 			alt: image.text ?? image.filename ?? "",
 			src: image.image?.url ?? image.url ?? null
 		}))
 		.filter((image) => image.src);
 };
+
+const asText = (value) => (typeof value === "string" ? value : "");
+
+/**
+ * Text of a block, with the items of a list block kept on their own lines
+ */
+const blockText = (block) => {
+	const value = block?.content?.text;
+	const lines = Array.isArray(value) === true ? value : [value];
+
+	return lines
+		.map((line) => asText(line).trim())
+		.filter((line) => line !== "")
+		.join("\n");
+};
+
+/**
+ * First file of a files field value, which the Panel always sends as
+ * an array, no matter if the field allows only a single file
+ */
+const firstFile = (value) => {
+	const file = Array.isArray(value) === true ? value[0] : value;
+
+	if (file === null || typeof file !== "object") {
+		return null;
+	}
+
+	return typeof file.uuid === "string" || typeof file.id === "string"
+		? file
+		: null;
+};
+
+/**
+ * Flattens blocks into what the previews and the overwrite toggle need:
+ * one caption, previewable images and the original files
+ *
+ * Blocks without a text of their own, image captions and the video
+ * itself only contribute their poster image
+ */
+const flattenBlocks = (blocks) => {
+	const text = [];
+	const images = [];
+	const files = [];
+
+	if (Array.isArray(blocks) === false) {
+		return { text: "", images, files };
+	}
+
+	for (const block of blocks) {
+		if (block?.isHidden === true) {
+			continue;
+		}
+
+		const part = blockText(block);
+
+		if (part !== "") {
+			text.push(part);
+		}
+
+		// image blocks carry a file, video blocks their poster
+		const file =
+			firstFile(block?.content?.image) ?? firstFile(block?.content?.poster);
+		// images can point to a web url instead, videos never can
+		const external =
+			block?.type === "video" ? "" : asText(block?.content?.src);
+		const src = file?.image?.url || file?.url || external || null;
+
+		if (src !== null) {
+			images.push({
+				alt: asText(block?.content?.alt) || asText(file?.text),
+				ratio: asText(block?.content?.ratio),
+				src
+			});
+		}
+
+		if (file !== null) {
+			files.push(file);
+		}
+	}
+
+	return { text: text.join("\n\n"), images, files };
+};
+
+/**
+ * Content a preview renders when a platform overwrites the composer
+ */
+const platformSource = (content, text, images) => ({
+	text: asText(content[text]),
+	images: normalizeImages(content[images])
+});
 
 /**
  * Truncation handling shared by the caption and the message text
@@ -85,6 +176,10 @@ panel.plugin("garzelice/social", {
 				copy: {
 					type: [Object, Array],
 					default: () => ({})
+				},
+				source: {
+					type: String,
+					default: "blocks"
 				}
 			},
 			watch: {
@@ -94,11 +189,13 @@ panel.plugin("garzelice/social", {
 					}
 
 					const changes = this.$panel.content.versions().changes;
+					const { text, files } = flattenBlocks(changes[this.source]);
+					const source = { text, images: files };
 
-					for (const from in this.copy) {
-						const to = this.copy[from];
-
-						this.$set(changes, to, changes[from]);
+					for (const part in this.copy) {
+						if (part in source) {
+							this.$set(changes, this.copy[part], source[part]);
+						}
 					}
 				}
 			}
@@ -133,7 +230,7 @@ panel.plugin("garzelice/social", {
 									:src="slide.src"
 									:alt="slide.alt"
 									cover
-									ratio="4/5"
+									:ratio="slide.ratio || '4/5'"
 								/>
 							</div>
 
@@ -219,11 +316,7 @@ panel.plugin("garzelice/social", {
 			},
 			computed: {
 				text() {
-					const value = this.overwrite
-						? this.content.instagram_caption
-						: this.content.text;
-
-					return typeof value === "string" ? value : "";
+					return this.source.text;
 				},
 				initials() {
 					return String(this.profile.handle ?? "")
@@ -243,11 +336,16 @@ panel.plugin("garzelice/social", {
 					};
 				},
 				slides() {
-					return normalizeImages(
-						this.overwrite
-							? this.content.instagram_images
-							: this.content.images
-					);
+					return this.source.images;
+				},
+				source() {
+					return this.overwrite === true
+						? platformSource(
+								this.content,
+								"instagram_caption",
+								"instagram_images"
+							)
+						: flattenBlocks(this.content.blocks);
 				}
 			},
 			watch: {
@@ -340,13 +438,6 @@ panel.plugin("garzelice/social", {
 								<span>{{ labels.empty }}</span>
 							</p>
 						</div>
-
-						<div class="k-telegram-composer">
-							<span class="k-telegram-composer-text">
-								{{ labels.composer }}
-							</span>
-							<k-icon type="plane" />
-						</div>
 					</article>
 				</k-section>
 			`,
@@ -369,11 +460,7 @@ panel.plugin("garzelice/social", {
 			},
 			computed: {
 				text() {
-					const value = this.overwrite
-						? this.content.telegram_text
-						: this.content.text;
-
-					return typeof value === "string" ? value : "";
+					return this.source.text;
 				},
 				initials() {
 					return String(this.profile.name ?? "")
@@ -397,11 +484,12 @@ panel.plugin("garzelice/social", {
 						hidden:
 							index === shown - 1 && count > shown ? count - shown : 0,
 						ratio:
-							count === 1
+							slide.ratio ||
+							(count === 1
 								? "4/3"
 								: count === 3 && index === 0
 									? "3/2"
-									: "1/1"
+									: "1/1")
 					}));
 				},
 				overwrite() {
@@ -414,11 +502,16 @@ panel.plugin("garzelice/social", {
 					};
 				},
 				slides() {
-					return normalizeImages(
-						this.overwrite
-							? this.content.telegram_images
-							: this.content.images
-					);
+					return this.source.images;
+				},
+				source() {
+					return this.overwrite === true
+						? platformSource(
+								this.content,
+								"telegram_text",
+								"telegram_images"
+							)
+						: flattenBlocks(this.content.blocks);
 				}
 			},
 			watch: {

@@ -297,6 +297,7 @@
 	gap: var(--spacing-3);
 	min-height: 12rem;
 	padding: var(--spacing-3);
+	background: url("/assets/images/telegram-background.svg") light-dark(var(--color-gray-300), var(--color-gray-850));
 }
 
 .k-telegram-bubble {
@@ -371,6 +372,7 @@
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 5;
+	overflow: hidden;
 }
 
 .k-telegram-more {
