@@ -189,6 +189,95 @@ const flattenBlocks = (blocks) => {
 };
 
 /**
+ * All files a set of blocks references, in block order: the image of an
+ * image block, the video of a video block.
+ *
+ * Video posters are left out on purpose, they are only derived from the
+ * video itself and would end up in the download twice.
+ */
+const blockFiles = (blocks) => {
+	const files = [];
+
+	if (Array.isArray(blocks) === false) {
+		return files;
+	}
+
+	for (const block of blocks) {
+		if (block?.isHidden === true) {
+			continue;
+		}
+
+		const file =
+			block?.type === "video"
+				? firstFile(block?.content?.video)
+				: firstFile(block?.content?.image);
+
+		if (file !== null) {
+			files.push(file);
+		}
+	}
+
+	return files;
+};
+
+/**
+ * The text a channel works with: its own textarea when the overwrite toggle
+ * is on, otherwise the text flattened out of the post's blocks.
+ *
+ * Mirrors what the previews show, but reads the live content, so unsaved
+ * changes are included.
+ */
+const channelText = (channel, content) => {
+	const blocks = flattenBlocks(content.blocks);
+
+	if (channel === "instagram") {
+		return content.instagram_text_overwrite === true
+			? asText(content.instagram_caption)
+			: blocks.text;
+	}
+
+	return content.telegram_text_overwrite === true
+		? asText(content.telegram_text)
+		: blocks.text;
+};
+
+/**
+ * The files a channel works with, in the order they appear in the post:
+ * the channel's own files field when the overwrite toggle is on, otherwise
+ * the files referenced by the post's blocks.
+ *
+ * Returns the raw panel file objects, which carry the uuid the server needs
+ * to look the file up again.
+ */
+const channelMedia = (channel, content) => {
+	if (channel === "instagram") {
+		return content.instagram_images_overwrite === true
+			? asFiles(content.instagram_images)
+			: blockFiles(content.blocks);
+	}
+
+	return content.telegram_images_overwrite === true
+		? asFiles(content.telegram_images)
+		: blockFiles(content.blocks);
+};
+
+/**
+ * A files field value as a plain list of file objects
+ */
+const asFiles = (value) =>
+	Array.isArray(value) === true ? value.filter((file) => file) : [];
+
+/**
+ * The download filename from a `Content-Disposition` header, with a
+ * fallback in case the header is missing
+ */
+const filename = (header) => {
+	const match = String(header ?? "").match(/filename="?([^";]+)"?/i);
+
+	return match ? match[1] : "media.zip";
+};
+
+/**
  * Truncation handling shared by the caption and the message text
  *
  * Sections provide a `text` computed and render a `ref="text"` element
@@ -584,6 +673,216 @@ panel.plugin("garzelice/social", {
 						hour: "2-digit",
 						minute: "2-digit"
 					});
+				}
+			}
+		}
+	},
+
+	viewButtons: {
+		/**
+		 * Creates a listmonk campaign draft from the saved content of the
+		 * post and opens it in listmonk to be reviewed and sent there.
+		 */
+		newsletter: {
+			props: {
+				disabled: Boolean,
+				icon: String,
+				page: String,
+				text: String
+			},
+			data() {
+				return {
+					isCreating: false
+				};
+			},
+			template: `
+				<k-button
+					:icon="isCreating ? 'loader' : icon"
+					:text="text"
+					:disabled="disabled || isCreating"
+					size="sm"
+					variant="filled"
+					@click="create"
+				/>
+			`,
+			methods: {
+				async create() {
+					// the email is rendered on the server from the saved
+					// content, so unsaved changes would be missing from it
+					if (this.$panel.content.hasDiff() === true) {
+						this.$panel.notification.info("Bitte zuerst speichern");
+						return;
+					}
+
+					this.isCreating = true;
+
+					try {
+						const data = await this.$panel.api.post(
+							"garzelice-social/newsletter",
+							{ page: this.page }
+						);
+
+						if (data?.url) {
+							window.open(data.url, "_blank", "noopener");
+							this.$panel.notification.success(
+								"Entwurf in listmonk erstellt"
+							);
+						} else {
+							this.$panel.notification.error(
+								"listmonk hat keine URL zurückgegeben"
+							);
+						}
+					} catch (error) {
+						this.$panel.notification.error(error);
+					} finally {
+						this.isCreating = false;
+					}
+				}
+			}
+		},
+
+		/**
+		 * Copies the caption/message text of the current tab to the
+		 * clipboard. Reads the live content, so unsaved changes are
+		 * included – exactly what the preview shows.
+		 */
+		"copy-text": {
+			props: {
+				channel: String,
+				disabled: Boolean,
+				icon: String,
+				text: String
+			},
+			computed: {
+				content() {
+					return this.$panel.content.versions()?.changes ?? {};
+				},
+				caption() {
+					return channelText(this.channel, this.content);
+				}
+			},
+			template: `
+				<k-button
+					:icon="icon"
+					:text="text"
+					:disabled="disabled || caption === ''"
+					size="sm"
+					variant="filled"
+					@click="copy"
+				/>
+			`,
+			methods: {
+				copy() {
+					if (this.caption === "") {
+						return;
+					}
+
+					this.$helper.clipboard.write(this.caption);
+					this.$panel.notification.success("Text kopiert");
+				}
+			}
+		},
+
+		/**
+		 * Downloads all media of the current tab as a single zip file,
+		 * renumbered in the order they appear in the post.
+		 */
+		"download-media": {
+			props: {
+				channel: String,
+				disabled: Boolean,
+				icon: String,
+				page: String,
+				text: String
+			},
+			data() {
+				return {
+					isDownloading: false
+				};
+			},
+			computed: {
+				content() {
+					return this.$panel.content.versions()?.changes ?? {};
+				},
+				endpoint() {
+					const base = String(this.$panel.api.endpoint ?? "/api").replace(
+						/\/+$/,
+						""
+					);
+
+					return base + "/garzelice-social/media";
+				},
+				media() {
+					return channelMedia(this.channel, this.content);
+				},
+				uuids() {
+					return this.media
+						.map((file) => file?.uuid)
+						.filter((uuid) => typeof uuid === "string");
+				}
+			},
+			template: `
+				<k-button
+					:icon="isDownloading ? 'loader' : icon"
+					:text="text"
+					:disabled="disabled || isDownloading || uuids.length === 0"
+					size="sm"
+					variant="filled"
+					@click="download"
+				/>
+			`,
+			methods: {
+				async download() {
+					if (this.isDownloading === true || this.uuids.length === 0) {
+						return;
+					}
+
+					this.isDownloading = true;
+
+					try {
+						const response = await fetch(this.endpoint, {
+							method: "POST",
+							credentials: "same-origin",
+							headers: {
+								"content-type": "application/json",
+								"x-csrf": this.$panel.system.csrf,
+								"x-language": this.$panel.language.code
+							},
+							body: JSON.stringify({
+								page: this.page,
+								channel: this.channel,
+								files: this.uuids
+							})
+						});
+
+						if (response.ok === false) {
+							const data = await response.json().catch(() => null);
+
+							throw new Error(
+								data?.message ?? "Download fehlgeschlagen"
+							);
+						}
+
+						const blob = await response.blob();
+						const url = URL.createObjectURL(blob);
+						const link = document.createElement("a");
+
+						link.href = url;
+						link.download = filename(
+							response.headers.get("content-disposition")
+						);
+
+						document.body.append(link);
+						link.click();
+						link.remove();
+
+						// give the browser a moment to start the download
+						window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+					} catch (error) {
+						this.$panel.notification.error(error);
+					} finally {
+						this.isDownloading = false;
+					}
 				}
 			}
 		}

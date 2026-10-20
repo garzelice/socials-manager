@@ -1,5 +1,102 @@
 <?php
 
+use Kirby\Cms\App;
+use Kirby\Cms\Page;
+use Kirby\Http\Response;
+
+require_once __DIR__ . '/src/bootstrap.php';
+
+/**
+ * The tab the Panel currently shows for a page.
+ *
+ * Kirby navigates to `…/?tab=name` when a tab is opened and computes the view
+ * props (including the view buttons) for that request, so the query tells us
+ * which tab is active. Without a `tab` param the first tab of the blueprint is
+ * the active one.
+ */
+function garzelice_social_tab(Page $page): string
+{
+    $blueprint = $page->blueprint();
+    $tab       = $page->kirby()->request()->get('tab');
+
+    if ($tab !== null && $blueprint->tab($tab) !== null) {
+        return $tab;
+    }
+
+    $first = $blueprint->tab();
+
+    return is_array($first) === true ? (string)($first['name'] ?? '') : '';
+}
+
+/**
+ * View buttons for the social media post: different ones per tab.
+ *
+ * A button definition may return `null` to not render a button at all, which
+ * is how the buttons are kept off the tabs they don't belong to.
+ */
+function garzelice_social_buttons(): array
+{
+    return [
+        'newsletter' => function (Page $page) {
+            if ($page->intendedTemplate()->name() !== 'post') {
+                return null;
+            }
+
+            if (garzelice_social_tab($page) !== 'composer') {
+                return null;
+            }
+
+            return [
+                'component' => 'k-newsletter-view-button',
+                'icon'      => 'email',
+                'text'      => 'Newsletter senden',
+                'page'      => $page->id(),
+            ];
+        },
+
+        'copy-text' => function (Page $page) {
+            if ($page->intendedTemplate()->name() !== 'post') {
+                return null;
+            }
+
+            $channel = garzelice_social_tab($page);
+
+            if (in_array($channel, ['instagram', 'telegram'], true) === false) {
+                return null;
+            }
+
+            return [
+                'component' => 'k-copy-text-view-button',
+                'icon'      => 'copy',
+                'text'      => $channel === 'instagram'
+                    ? 'Caption kopieren'
+                    : 'Text kopieren',
+                'channel'   => $channel,
+            ];
+        },
+
+        'download-media' => function (Page $page) {
+            if ($page->intendedTemplate()->name() !== 'post') {
+                return null;
+            }
+
+            $channel = garzelice_social_tab($page);
+
+            if (in_array($channel, ['instagram', 'telegram'], true) === false) {
+                return null;
+            }
+
+            return [
+                'component' => 'k-download-media-view-button',
+                'icon'      => 'download',
+                'text'      => 'Medien laden',
+                'channel'   => $channel,
+                'page'      => $page->id(),
+            ];
+        },
+    ];
+}
+
 Kirby::plugin('garzelice/social', [
     'fields' => [
         'social-overwrite' => [
@@ -22,6 +119,102 @@ Kirby::plugin('garzelice/social', [
             'props' => [
                 'channel' => fn (array $channel = []) => $channel,
                 'label' => fn (?string $label = null) => $label,
+            ],
+        ],
+    ],
+
+    'areas' => [
+        'social' => fn () => [
+            'buttons' => garzelice_social_buttons(),
+        ],
+    ],
+
+    'api' => [
+        'routes' => [
+            [
+                'pattern' => 'garzelice-social/media',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+                    $files = $input['files'] ?? [];
+
+                    if ($page === null || $page->intendedTemplate()->name() !== 'post') {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    if (is_array($files) === false || count($files) === 0) {
+                        return Response::json(['message' => 'No files'], 400);
+                    }
+
+                    // only accept files that actually belong to this post, in
+                    // the order the panel sent them; the panel identifies
+                    // files by their uuid
+                    $media = [];
+
+                    foreach ($files as $uuid) {
+                        if (is_string($uuid) === false) {
+                            continue;
+                        }
+
+                        $file = $kirby->file(trim($uuid));
+
+                        if ($file === null || $file->parent() !== $page) {
+                            continue;
+                        }
+
+                        $media[] = $file;
+                    }
+
+                    if (count($media) === 0) {
+                        return Response::json(['message' => 'No files'], 400);
+                    }
+
+                    $zip = new \Kirby\Garzelice\MediaZip(
+                        $page,
+                        $media,
+                        channel: (string)($input['channel'] ?? '')
+                    );
+
+                    try {
+                        return $zip->response();
+                    } finally {
+                        $zip->cleanup();
+                    }
+                },
+            ],
+
+            [
+                'pattern' => 'garzelice-social/newsletter',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if ($page === null || $page->intendedTemplate()->name() !== 'post') {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    $options = $kirby->option('garzelice.listmonk', []);
+
+                    foreach (['url', 'token', 'listIds', 'fromEmail'] as $required) {
+                        if (empty($options[$required]) === true) {
+                            return Response::json([
+                                'message' => 'Missing listmonk option: garzelice.listmonk.' . $required,
+                            ], 500);
+                        }
+                    }
+
+                    $newsletter = new \Kirby\Garzelice\Newsletter($page, $options);
+
+                    try {
+                        return Response::json($newsletter->createCampaign());
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 502);
+                    }
+                },
             ],
         ],
     ],
