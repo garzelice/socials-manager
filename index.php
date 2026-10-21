@@ -37,6 +37,23 @@ function garzelice_social_tab(Page $page): string
 function garzelice_social_buttons(): array
 {
     return [
+        'newsletter-preview' => function (Page $page) {
+            if ($page->intendedTemplate()->name() !== 'post') {
+                return null;
+            }
+
+            if (garzelice_social_tab($page) !== 'composer') {
+                return null;
+            }
+
+            return [
+                'component' => 'k-newsletter-preview-view-button',
+                'icon'      => 'preview',
+                'text'      => 'Email-Vorschau',
+                'page'      => $page->id(),
+            ];
+        },
+
         'newsletter' => function (Page $page) {
             if ($page->intendedTemplate()->name() !== 'post') {
                 return null;
@@ -50,6 +67,23 @@ function garzelice_social_buttons(): array
                 'component' => 'k-newsletter-view-button',
                 'icon'      => 'email',
                 'text'      => 'Newsletter senden',
+                'page'      => $page->id(),
+            ];
+        },
+
+        'newsletter-test' => function (Page $page) {
+            if ($page->intendedTemplate()->name() !== 'post') {
+                return null;
+            }
+
+            if (garzelice_social_tab($page) !== 'composer') {
+                return null;
+            }
+
+            return [
+                'component' => 'k-newsletter-test-view-button',
+                'icon'      => 'bolt',
+                'text'      => 'Testmail senden',
                 'page'      => $page->id(),
             ];
         },
@@ -95,6 +129,20 @@ function garzelice_social_buttons(): array
             ];
         },
     ];
+}
+
+/**
+ * The listmonk connection for the newsletter buttons of a post.
+ *
+ * The options come from `garzelice.listmonk`, so a missing option is
+ * reported as such instead of failing somewhere in the request.
+ */
+function garzelice_newsletter(Page $page): \Kirby\Garzelice\Newsletter
+{
+    return new \Kirby\Garzelice\Newsletter(
+        $page,
+        (array)App::instance()->option('garzelice.listmonk', [])
+    );
 }
 
 Kirby::plugin('garzelice/social', [
@@ -186,6 +234,52 @@ Kirby::plugin('garzelice/social', [
             ],
 
             [
+                'pattern' => 'garzelice-social/newsletter/preview',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if ($page === null) {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    try {
+                        // listmonk renders the markdown with its own
+                        // engine and wraps it in the campaign template,
+                        // so the preview comes from listmonk and shows
+                        // what the email will actually look like
+                        return Response::json(garzelice_newsletter($page)->preview());
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 502);
+                    }
+                },
+            ],
+
+            [
+                'pattern' => 'garzelice-social/newsletter/lists',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if ($page === null || $page->intendedTemplate()->name() !== 'post') {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    try {
+                        return Response::json([
+                            'lists' => garzelice_newsletter($page)->lists(),
+                        ]);
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 502);
+                    }
+                },
+            ],
+
+            [
                 'pattern' => 'garzelice-social/newsletter',
                 'method'  => 'POST',
                 'action'  => function () {
@@ -197,20 +291,45 @@ Kirby::plugin('garzelice/social', [
                         return Response::json(['message' => 'Invalid page'], 400);
                     }
 
-                    $options = $kirby->option('garzelice.listmonk', []);
+                    // the lists are chosen in the panel, never configured:
+                    // a hardcoded list would send the newsletter to the
+                    // wrong people one day
+                    $lists = $input['lists'] ?? [];
 
-                    foreach (['url', 'token', 'listIds', 'fromEmail'] as $required) {
-                        if (empty($options[$required]) === true) {
-                            return Response::json([
-                                'message' => 'Missing listmonk option: garzelice.listmonk.' . $required,
-                            ], 500);
-                        }
+                    if (is_array($lists) === false || $lists === []) {
+                        return Response::json(['message' => 'No list chosen'], 400);
                     }
 
-                    $newsletter = new \Kirby\Garzelice\Newsletter($page, $options);
+                    try {
+                        return Response::json(garzelice_newsletter($page)->send($lists));
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 502);
+                    }
+                },
+            ],
+
+            [
+                'pattern' => 'garzelice-social/newsletter/test',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if ($page === null || $page->intendedTemplate()->name() !== 'post') {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    // the test goes to whoever is logged in, so there is
+                    // nothing to pick and no way to send it somewhere else
+                    $email = $kirby->user()?->email();
+
+                    if (empty($email) === true) {
+                        return Response::json(['message' => 'No email address for the current user'], 400);
+                    }
 
                     try {
-                        return Response::json($newsletter->createCampaign());
+                        return Response::json(garzelice_newsletter($page)->test($email));
                     } catch (\Throwable $e) {
                         return Response::json(['message' => $e->getMessage()], 502);
                     }

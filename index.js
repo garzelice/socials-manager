@@ -309,6 +309,119 @@ const clamp = {
 	}
 };
 
+/**
+ * Dialog that shows the newsletter email of a post, rendered by the
+ * server from the saved content
+ */
+const newsletterPreviewDialog = {
+	props: {
+		html: {
+			type: String,
+			default: ""
+		},
+		size: {
+			type: String,
+			default: "large"
+		},
+		title: {
+			type: String,
+			default: "Newsletter-Vorschau"
+		},
+		visible: {
+			type: Boolean,
+			default: true
+		}
+	},
+	emits: ["cancel"],
+	template: `
+		<k-dialog
+			:visible="visible"
+			:size="size"
+			:title="title"
+			:cancel-button="false"
+			:submit-button="false"
+			@cancel="$emit('cancel')"
+		>
+			<iframe
+				class="k-newsletter-preview-frame"
+				:srcdoc="html"
+				sandbox
+				title="Newsletter-Vorschau"
+			/>
+		</k-dialog>
+	`
+};
+
+/**
+ * Dialog that asks which lists the newsletter should go to.
+ *
+ * The lists come from listmonk, none of them is configured – so a new list
+ * shows up here on its own, and a newsletter can never go to a list by
+ * accident.
+ */
+const newsletterListsDialog = {
+	props: {
+		lists: {
+			type: Array,
+			default: () => []
+		},
+		size: {
+			type: String,
+			default: "medium"
+		},
+		title: {
+			type: String,
+			default: "An welche Listen?"
+		},
+		visible: {
+			type: Boolean,
+			default: true
+		}
+	},
+	emits: ["cancel", "submit"],
+	data() {
+		return {
+			selected: []
+		};
+	},
+	computed: {
+		options() {
+			return this.lists.map((list) => ({
+				value: list.id,
+				text: list.name,
+				info: this.info(list)
+			}));
+		}
+	},
+	template: `
+		<k-dialog
+			:visible="visible"
+			:size="size"
+			:title="title"
+			cancel-button="Abbrechen"
+			submit-button="Senden"
+			@cancel="$emit('cancel')"
+			@submit="$emit('submit', selected)"
+		>
+			<k-checkboxes-input
+				v-model="selected"
+				:options="options"
+			/>
+		</k-dialog>
+	`,
+	methods: {
+		info(list) {
+			const count =
+				typeof list.subscribers === "number" ? list.subscribers : 0;
+
+			const people =
+				count === 1 ? "1 Abonnent" : `${count} Abonnenten`;
+
+			return list.description ? `${people} · ${list.description}` : people;
+		}
+	}
+};
+
 panel.plugin("garzelice/social", {
 	fields: {
 		"social-overwrite": {
@@ -678,10 +791,78 @@ panel.plugin("garzelice/social", {
 		}
 	},
 
+	components: {
+		"k-newsletter-preview-dialog": newsletterPreviewDialog,
+		"k-newsletter-lists-dialog": newsletterListsDialog
+	},
+
 	viewButtons: {
 		/**
-		 * Creates a listmonk campaign draft from the saved content of the
-		 * post and opens it in listmonk to be reviewed and sent there.
+		 * Renders the newsletter email of the saved content on the server
+		 * and shows it in a dialog.
+		 */
+		"newsletter-preview": {
+			props: {
+				disabled: Boolean,
+				icon: String,
+				page: String,
+				text: String
+			},
+			data() {
+				return {
+					isLoading: false
+				};
+			},
+			template: `
+				<k-button
+					:icon="isLoading ? 'loader' : icon"
+					:text="text"
+					:disabled="disabled || isLoading"
+					size="sm"
+					variant="filled"
+					@click="preview"
+				/>
+			`,
+			methods: {
+				async preview() {
+					// the email is rendered on the server from the saved
+					// content, so unsaved changes would be missing from it
+					if (this.$panel.content.hasDiff() === true) {
+						this.$panel.notification.info("Bitte zuerst speichern");
+						return;
+					}
+
+					this.isLoading = true;
+
+					try {
+						const data = await this.$panel.api.post(
+							"garzelice-social/newsletter/preview",
+							{ page: this.page }
+						);
+
+						if (typeof data?.html !== "string") {
+							throw new Error("Kein HTML zurückgegeben");
+						}
+
+						this.$panel.dialog.open({
+							component: "k-newsletter-preview-dialog",
+							props: {
+								html: data.html,
+								title: `Newsletter-Vorschau: ${data.title ?? ""}`.trim()
+							}
+						});
+					} catch (error) {
+						this.$panel.notification.error(error);
+					} finally {
+						this.isLoading = false;
+					}
+				}
+			}
+		},
+
+		/**
+		 * Asks which lists the newsletter should go to, then sends it
+		 * there. The lists are read from listmonk on every click.
 		 */
 		newsletter: {
 			props: {
@@ -692,21 +873,21 @@ panel.plugin("garzelice/social", {
 			},
 			data() {
 				return {
-					isCreating: false
+					isSending: false
 				};
 			},
 			template: `
 				<k-button
-					:icon="isCreating ? 'loader' : icon"
+					:icon="isSending ? 'loader' : icon"
 					:text="text"
-					:disabled="disabled || isCreating"
+					:disabled="disabled || isSending"
 					size="sm"
 					variant="filled"
-					@click="create"
+					@click="send"
 				/>
 			`,
 			methods: {
-				async create() {
+				async send() {
 					// the email is rendered on the server from the saved
 					// content, so unsaved changes would be missing from it
 					if (this.$panel.content.hasDiff() === true) {
@@ -714,28 +895,139 @@ panel.plugin("garzelice/social", {
 						return;
 					}
 
-					this.isCreating = true;
+					this.isSending = true;
+
+					try {
+						const { lists } = await this.$panel.api.post(
+							"garzelice-social/newsletter/lists",
+							{ page: this.page }
+						);
+
+						if (lists?.length === 0) {
+							this.$panel.notification.error(
+								"listmonk hat keine aktive Liste"
+							);
+							return;
+						}
+
+						this.$panel.dialog.open({
+							component: "k-newsletter-lists-dialog",
+							props: {
+								lists
+							},
+							on: {
+								// the dialog stays open until the campaign
+								// went out, so a failed send can be tried
+								// again without picking the lists again
+								submit: (selected) => this.confirm(selected)
+							}
+						});
+					} catch (error) {
+						this.$panel.notification.error(error);
+					} finally {
+						this.isSending = false;
+					}
+				},
+
+				async confirm(selected) {
+					if (selected?.length === 0) {
+						this.$panel.notification.info(
+							"Bitte mindestens eine Liste auswählen"
+						);
+						return;
+					}
+
+					this.isSending = true;
 
 					try {
 						const data = await this.$panel.api.post(
 							"garzelice-social/newsletter",
-							{ page: this.page }
+							{ page: this.page, lists: selected }
 						);
+
+						this.$panel.dialog.close();
 
 						if (data?.url) {
 							window.open(data.url, "_blank", "noopener");
 							this.$panel.notification.success(
-								"Entwurf in listmonk erstellt"
+								`Newsletter an ${data.lists.length} ${
+									data.lists.length === 1
+										? "Liste"
+										: "Listen"
+								} gesendet`
 							);
 						} else {
 							this.$panel.notification.error(
-								"listmonk hat keine URL zurückgegeben"
+								"listmonk hat keine Kampagne zurückgegeben"
 							);
 						}
 					} catch (error) {
 						this.$panel.notification.error(error);
 					} finally {
-						this.isCreating = false;
+						this.isSending = false;
+					}
+				}
+			}
+		},
+
+		/**
+		 * Sends the rendered newsletter to the email address of the user who
+		 * is logged in. listmonk only tests existing campaigns, so a draft
+		 * is created for the moment and removed again. Checks the email
+		 * in a real inbox before the campaign goes out.
+		 */
+		"newsletter-test": {
+			props: {
+				disabled: Boolean,
+				icon: String,
+				page: String,
+				text: String
+			},
+			data() {
+				return {
+					isSending: false
+				};
+			},
+			template: `
+				<k-button
+					:icon="isSending ? 'loader' : icon"
+					:text="text"
+					:disabled="disabled || isSending"
+					size="sm"
+					variant="filled"
+					@click="send"
+				/>
+			`,
+			methods: {
+				async send() {
+					// the email is rendered on the server from the saved
+					// content, so unsaved changes would be missing from it
+					if (this.$panel.content.hasDiff() === true) {
+						this.$panel.notification.info("Bitte zuerst speichern");
+						return;
+					}
+
+					this.isSending = true;
+
+					try {
+						const data = await this.$panel.api.post(
+							"garzelice-social/newsletter/test",
+							{ page: this.page }
+						);
+
+						if (data?.email) {
+							this.$panel.notification.success(
+								`Testmail an ${data.email} gesendet`
+							);
+						} else {
+							this.$panel.notification.error(
+								"listmonk hat die Testmail nicht angenommen"
+							);
+						}
+					} catch (error) {
+						this.$panel.notification.error(error);
+					} finally {
+						this.isSending = false;
 					}
 				}
 			}

@@ -14,6 +14,9 @@ spl_autoload_register(function (string $class): void {
     }
 
     $relative = substr($class, strlen($prefix));
+    // namespaces map to directories, e.g.
+    // `Kirby\Garzelice\Newsletter\Renderer` → `Newsletter/Renderer.php`
+    $relative = str_replace('\\', '/', $relative);
     $file     = __DIR__ . '/classes/' . $relative . '.php';
 
     if (is_file($file) === true) {

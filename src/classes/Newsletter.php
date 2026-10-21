@@ -2,17 +2,23 @@
 
 namespace Kirby\Garzelice;
 
-use Kirby\Cms\Block;
-use Kirby\Cms\File;
 use Kirby\Cms\Page;
-use Kirby\Toolkit\Str;
+use Kirby\Garzelice\Newsletter\Renderer;
 
 /**
- * Turns a social media post into a listmonk campaign draft.
+ * Turns a social media post into a listmonk campaign.
  *
- * The composer blocks become the HTML body of the email. The rendering is done
- * here instead of reusing the site snippets, because email clients need
- * absolute image URLs, inline-friendly markup and no `<video>` elements.
+ * The blocks of the post are rendered to markdown by the newsletter
+ * renderer, and the markdown is the body of the campaign. listmonk renders
+ * it into the HTML email clients display, so nothing here runs a compiler.
+ *
+ * Every list is a possible target. The lists are read from listmonk and
+ * offered as a choice, none of them is configured – a hardcoded list would
+ * send the newsletter to the wrong people one day.
+ *
+ * Every response of listmonk is wrapped in a top-level `data` key, which
+ * `request()` unwraps. Requests are authenticated with HTTP Basic, where
+ * the API user is the username and the token the password.
  */
 class Newsletter
 {
@@ -20,344 +26,358 @@ class Newsletter
         protected Page $page,
         protected array $options = []
     ) {
+        foreach (['url', 'token', 'fromEmail'] as $required) {
+            if (empty($this->options[$required]) === true) {
+                throw new \Exception(
+                    'Missing listmonk option: garzelice.listmonk.' . $required
+                );
+            }
+        }
     }
 
     /**
-     * Creates the draft campaign in listmonk and returns the data of the
-     * campaign, including the admin URL to review and send it.
+     * Every list that a campaign can be sent to
+     *
+     * Archived lists are left out: listmonk cannot send to them, so they
+     * only clutter the choice.
      */
-    public function createCampaign(): array
+    public function lists(): array
     {
-        $response = $this->request('POST', '/api/campaigns', [
-            'name'          => $this->page->title()->value(),
-            'subject'       => $this->page->title()->value(),
-            'from_email'    => $this->options['fromEmail'],
-            'from_name'     => $this->options['fromName'] ?? '',
-            'list_ids'      => array_values((array)$this->options['listIds']),
-            'type'          => 'standard',
-            'template_type' => 'rich',
-            'body'          => $this->html(),
-            'status'        => 'draft',
-        ]);
+        $out   = $this->request('GET', '/api/lists?status=active&per_page=all');
+        $lists = [];
 
-        $campaign = $response['data'] ?? null;
+        foreach (($out['results'] ?? []) as $list) {
+            $id   = (int)($list['id'] ?? 0);
+            $name = trim((string)($list['name'] ?? ''));
 
-        if (is_array($campaign) === false) {
-            throw new \Exception('listmonk did not return a campaign');
+            if ($id <= 0 || $name === '') {
+                continue;
+            }
+
+            $lists[] = [
+                'id'          => $id,
+                'name'        => $name,
+                'description' => trim((string)($list['description'] ?? '')),
+                'subscribers' => (int)($list['subscriber_count'] ?? 0),
+            ];
         }
 
+        return $lists;
+    }
+
+    /**
+     * Renders the campaign and sends it out to the given lists.
+     *
+     * listmonk sends asynchronously, so a running campaign is all this can
+     * report – the delivery itself happens in the background, and only the
+     * campaign page tells whether every address got it.
+     */
+    public function send(array $listIds): array
+    {
+        $campaign = $this->createCampaign($listIds);
+        $id       = (int)$campaign['id'];
+
+        $this->request('PUT', '/api/campaigns/' . $id . '/status', [
+            'status' => 'running',
+        ]);
+
         return [
-            'url'     => $campaign['admin_url'] ?? null,
-            'title'   => $this->page->title()->value(),
-            'subject' => $campaign['subject'] ?? null,
+            'id'      => $id,
+            'url'     => $this->campaignUrl($id),
+            'title'   => $this->title(),
+            'subject' => $this->title(),
+            'lists'   => $listIds,
         ];
     }
 
     /**
-     * The rendered email body
+     * Sends the rendered email to a single address, so the newsletter can
+     * be checked in a real inbox before the campaign goes out.
+     *
+     * listmonk only tests campaigns that exist, so a draft is created for
+     * the moment and removed again. The address does not have to belong to
+     * a subscriber.
      */
-    public function html(): string
+    public function test(string $email): array
     {
-        $body = [];
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \Exception($email . ' is not a valid email address');
+        }
 
-        foreach ($this->page->blocks()->toBlocks() as $block) {
-            if ($block->isHidden() === true) {
+        $id = $this->withDraft(function (int $id, int $listId) use ($email): void {
+            $this->request(
+                'POST',
+                '/api/campaigns/' . $id . '/test',
+                $this->fields([$listId]) + [
+                    'subscribers' => [$email],
+                ]
+            );
+        });
+
+        return [
+            'email' => $email,
+            'title' => $this->title(),
+            'id'    => $id,
+        ];
+    }
+
+    /**
+     * The campaign as listmonk renders it, as html
+     *
+     * listmonk renders markdown with its own engine and wraps it in the
+     * campaign template, so the preview has to come from listmonk to show
+     * what the email will actually look like – a markdown rendering on
+     * this server would be a different one.
+     */
+    public function preview(): array
+    {
+        $html = $this->withDraft(function (int $id): string {
+            // the preview answers with the html itself, not as json
+            return (string)$this->requestRaw(
+                'GET',
+                '/api/campaigns/' . $id . '/preview'
+            );
+        });
+
+        return [
+            'title' => $this->title(),
+            'html'  => $html,
+            'text'  => $this->markdown(),
+        ];
+    }
+
+    /**
+     * Runs a callback with a draft campaign that is removed again
+     *
+     * listmonk can neither test nor preview a campaign that does not
+     * exist, and a campaign always needs a list. So a draft is created on
+     * the first list – which only satisfies listmonk, nothing is ever sent
+     * to it – and deleted afterwards.
+     */
+    protected function withDraft(callable $callback): mixed
+    {
+        $lists = $this->lists();
+
+        if ($lists === []) {
+            throw new \Exception(
+                'listmonk has no active list, so no campaign can be created'
+            );
+        }
+
+        $listId = (int)$lists[0]['id'];
+        $id     = (int)$this->createCampaign([$listId])['id'];
+
+        try {
+            return $callback($id, $listId);
+        } finally {
+            // a draft that only existed for a preview or a test would
+            // otherwise pile up in the campaign list
+            try {
+                $this->request('DELETE', '/api/campaigns/' . $id);
+            } catch (\Throwable) {
+                // a leftover draft is not worth failing over
+            }
+        }
+    }
+
+    /**
+     * Creates the draft campaign of the post
+     */
+    public function createCampaign(array $listIds): array
+    {
+        $listIds = $this->validListIds($listIds);
+
+        $campaign = $this->request(
+            'POST',
+            '/api/campaigns',
+            $this->fields($listIds)
+        );
+
+        $id = (int)($campaign['id'] ?? 0);
+
+        if ($id <= 0) {
+            throw new \Exception('listmonk did not return a campaign');
+        }
+
+        return [
+            'id'    => $id,
+            'lists' => $listIds,
+        ];
+    }
+
+    /**
+     * The rendered email of the post, as markdown
+     */
+    public function markdown(): string
+    {
+        return $this->renderer()->page($this->page);
+    }
+
+    /**
+     * The renderer for the content of this post
+     *
+     * The listmonk options are passed on, so the newsletter is rendered
+     * for the public site and not for whatever host the Panel runs on.
+     */
+    public function renderer(): Renderer
+    {
+        return new Renderer($this->page->kirby(), $this->options);
+    }
+
+    /**
+     * The page to review a campaign on
+     */
+    public function campaignUrl(int $id): string
+    {
+        $base = rtrim((string)$this->option('url'), '/');
+
+        return $base . '/campaigns/' . $id . '/edit';
+    }
+
+    /**
+     * The subject of the campaign, which is the title of the post
+     */
+    public function title(): string
+    {
+        return (string)$this->page->title()->value();
+    }
+
+    /**
+     * An option of this connection
+     */
+    public function option(string $key, mixed $default = null): mixed
+    {
+        return $this->options[$key] ?? $default;
+    }
+
+    /**
+     * The campaign fields, as listmonk expects them for a create, an
+     * update or a test
+     */
+    protected function fields(array $listIds): array
+    {
+        return [
+            'name'         => $this->title(),
+            'subject'      => $this->title(),
+            'lists'        => $listIds,
+            'type'         => 'regular',
+            'messenger'    => 'email',
+            'content_type' => 'markdown',
+            'body'         => $this->markdown(),
+            'from_email'   => $this->fromEmail(),
+        ];
+    }
+
+    /**
+     * The `From` header, with the name of the sender in front of the
+     * address when one is configured
+     */
+    protected function fromEmail(): string
+    {
+        $email = (string)$this->option('fromEmail');
+        $name  = trim((string)$this->option('fromName', ''));
+
+        if ($name === '') {
+            return $email;
+        }
+
+        // a name with a comma or quotes has to be quoted, or it breaks
+        // the header
+        if (preg_match('/[",\\\\]/', $name) === 1) {
+            $name = '"' . addcslashes($name, '"\\') . '"';
+        }
+
+        return $name . ' <' . $email . '>';
+    }
+
+    /**
+     * Checks the chosen lists
+     *
+     * listmonk needs at least one, and silently sends to nobody when a
+     * list does not exist – so the ids are checked before the campaign is
+     * created, not after it went out.
+     */
+    protected function validListIds(array $listIds): array
+    {
+        $valid = [];
+        $known = array_column($this->lists(), 'id');
+
+        foreach ($listIds as $id) {
+            $id = (int)$id;
+
+            if (in_array($id, $known, true) === false) {
                 continue;
             }
 
-            if ($html = $this->renderBlock($block)) {
-                $body[] = $html;
+            if (in_array($id, $valid, true) === false) {
+                $valid[] = $id;
             }
         }
 
-        return implode("\n", $body);
-    }
-
-    /**
-     * The base url Kirby currently generates urls with
-     */
-    protected function currentBase(): string
-    {
-        $base = (string)$this->page->kirby()->url('site');
-
-        if ($base === '') {
-            $base = (string)$this->page->kirby()->environment()->baseUri()->toString();
+        if ($valid === []) {
+            throw new \Exception('No valid list was chosen');
         }
 
-        return rtrim($base, '/');
+        return $valid;
     }
 
     /**
-     * Absolute base url for everything that leaves the website
+     * Calls the listmonk API and unwraps its `data` key
      */
-    protected function siteBase(): string
+    protected function request(string $method, string $path, array $data = []): array
     {
-        if (($base = (string)($this->options['siteUrl'] ?? '')) !== '') {
-            return rtrim($base, '/');
+        [$status, $body, $decoded] = $this->call($method, $path, $data);
+
+        if ($status >= 400) {
+            throw new \Exception($this->errorMessage($status, $decoded, $body));
         }
 
-        return $this->currentBase();
+        return is_array($decoded) === true && is_array($decoded['data'] ?? null) === true
+            ? $decoded['data']
+            : [];
     }
 
     /**
-     * Makes a site url absolute on the configured public site.
+     * Calls the listmonk API and answers with the body as it came
      *
-     * Whatever origin and base url Kirby currently works with is stripped off
-     * first, so the `siteUrl` option always wins – the Panel may well be
-     * reached through another host than the newsletter is sent from.
+     * For the endpoints that return something other than json – the
+     * campaign preview answers with plain html.
      */
-    protected function absoluteUrl(string $url): string
+    protected function requestRaw(string $method, string $path, array $data = []): string
     {
-        $url  = trim($url);
-        $site = $this->currentBase();
+        [$status, $body, $decoded] = $this->call($method, $path, $data);
 
-        if ($site !== '' && str_starts_with($url, $site) === true) {
-            $url = substr($url, strlen($site));
-        } else {
-            // drop scheme and host, keep path, query and fragment
-            $url = preg_replace('#^[a-z][a-z0-9+.\-]*://[^/]*#i', '', $url) ?? '';
+        if ($status >= 400) {
+            throw new \Exception($this->errorMessage($status, $decoded, $body));
         }
 
-        return $this->siteBase() . '/' . ltrim($url, '/');
-    }
-
-    /**
-     * Absolute URL for a file, so images work outside of the website
-     */
-    protected function absolute(File $file): string
-    {
-        return $this->absoluteUrl((string)$file->url());
-    }
-
-    /**
-     * Image width, or `0` when it cannot be read – so that one broken
-     * file never keeps the whole email from being created
-     */
-    protected function width(File $file): int
-    {
-        try {
-            return (int)$file->width();
-        } catch (\Throwable) {
-            return 0;
-        }
-    }
-
-    /**
-     * A `<width>` attribute for an image, omitted when the width is unknown
-     */
-    protected function widthAttribute(File $file): string
-    {
-        if (($width = $this->width($file)) > 0) {
-            return ' width="' . $width . '"';
-        }
-
-        return '';
-    }
-
-    /**
-     * Only relative and http(s) urls may end up in the email, so that a
-     * hand-written link can never introduce a `javascript:` or `data:` url
-     */
-    protected function safeUrl(string $url): ?string
-    {
-        $url = trim($url);
-
-        if ($url === '') {
-            return null;
-        }
-
-        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
-
-        if ($scheme === '' || in_array($scheme, ['http', 'https'], true) === true) {
-            return $url;
-        }
-
-        return null;
-    }
-
-    protected function renderBlock(Block $block): string
-    {
-        // one broken block must not keep the whole newsletter from working
-        try {
-            return $this->block($block);
-        } catch (\Throwable $e) {
-            if ($this->page->kirby()->option('debug') === true) {
-                return '<p>Block error: ' . Str::esc($e->getMessage(), 'html')
-                    . ' in block type: ' . Str::esc($block->type(), 'html') . '</p>';
-            }
-
-            return '';
-        }
-    }
-
-    protected function block(Block $block): string
-    {
-        return match ($block->type()) {
-            'heading' => $this->renderHeading($block),
-            'image'   => $this->renderImage($block),
-            'list'    => $this->renderList($block),
-            'video'   => $this->renderVideo($block),
-            default   => $this->renderText($block),
-        };
-    }
-
-    protected function renderHeading(Block $block): string
-    {
-        $text = trim((string)$block->text()->value());
-
-        if ($text === '') {
-            return '';
-        }
-
-        // the level comes from a select with h1–h6; never let an unexpected
-        // value become part of the tag itself
-        $level = (string)$block->level()->or('h2')->value();
-
-        if (preg_match('/^h[1-6]$/', $level) !== 1) {
-            $level = 'h2';
-        }
-
-        return "<{$level}>{$text}</{$level}>";
-    }
-
-    protected function renderImage(Block $block): string
-    {
-        $file = $block->image()->toFile();
-
-        if ($file === null) {
-            // an image from an external url
-            if ($src = $this->safeUrl((string)$block->src()->value())) {
-                return $this->figure(
-                    '<img src="' . Str::esc($src, 'html') . '" alt="">',
-                    $block
-                );
-            }
-
-            return '';
-        }
-
-        $alt = (string)$block->alt()->or($file->alt())->value();
-        $img = '<img src="' . Str::esc($this->absolute($file), 'html')
-            . '" alt="' . Str::esc($alt, 'html') . '"'
-            . $this->widthAttribute($file) . '>';
-
-        if ($link = $this->safeUrl((string)$block->link()->toUrl())) {
-            $img = '<a href="' . Str::esc($link, 'html') . '">' . $img . '</a>';
-        }
-
-        return $this->figure($img, $block);
-    }
-
-    protected function renderList(Block $block): string
-    {
-        $value = $block->text()->value();
-
-        // the list field stores sanitized html (`<ul><li>…</li></ul>`)
-        if (is_string($value) === true) {
-            return trim($value);
-        }
-
-        // defensive fallback: some form states hand the items over as an array
-        if (is_array($value) === true) {
-            $items = [];
-
-            foreach ($value as $item) {
-                $item = trim((string)$item);
-
-                if ($item !== '') {
-                    $items[] = '<li>' . Str::esc($item, 'html') . '</li>';
-                }
-            }
-
-            if ($items === []) {
-                return '';
-            }
-
-            return '<ul>' . implode('', $items) . '</ul>';
-        }
-
-        return '';
-    }
-
-    protected function renderText(Block $block): string
-    {
-        $text = trim((string)$block->text()->value());
-
-        if ($text === '') {
-            return '';
-        }
-
-        // the writer field of text and heading blocks already stores html
-        if (str_contains($text, '<') === true) {
-            return $text;
-        }
-
-        return '<p>' . Str::esc($text, 'html') . '</p>';
-    }
-
-    /**
-     * Videos cannot play inside emails, so the newsletter shows the poster
-     * and links to the published post instead.
-     */
-    protected function renderVideo(Block $block): string
-    {
-        $poster = $block->poster()->toFile();
-
-        if ($poster === null) {
-            return '';
-        }
-
-        $label = $this->page->title()->value();
-
-        $img = '<img src="' . Str::esc($this->absolute($poster), 'html')
-            . '" alt="' . Str::esc($label, 'html') . '"'
-            . $this->widthAttribute($poster) . '>';
-
-        // the video itself cannot play inside an email, so the poster
-        // links to the published post instead
-        $url = $this->safeUrl($this->absoluteUrl((string)$this->page->url()));
-
-        if ($url === null) {
-            return $this->figure($img, $block);
-        }
-
-        return $this->figure(
-            '<a href="' . Str::esc($url, 'html') . '">' . $img . '</a>',
-            $block
-        );
-    }
-
-    /**
-     * The caption is a writer field, so it already is html
-     */
-    protected function figure(string $content, Block $block): string
-    {
-        $caption = (string)$block->caption()->value();
-
-        if (trim($caption) !== '') {
-            return '<figure>' . $content . '<figcaption>' . $caption . '</figcaption></figure>';
-        }
-
-        return '<figure>' . $content . '</figure>';
+        return $body;
     }
 
     /**
      * Calls the listmonk API
+     *
+     * Answers with the status, the raw body and the decoded json, so both
+     * request methods can decide how to read the answer.
      */
-    protected function request(string $method, string $path, array $data = []): array
+    protected function call(string $method, string $path, array $data = []): array
     {
-        $url   = rtrim((string)$this->options['url'], '/') . $path;
-        $token = (string)$this->options['token'];
+        $url = rtrim((string)$this->option('url'), '/') . $path;
 
         $ch = curl_init($url);
 
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CUSTOMREQUEST  => $method,
-            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_TIMEOUT        => 60,
+            // listmonk takes HTTP Basic, with the API user as username
+            // and the token as password
+            CURLOPT_USERPWD        => $this->option('username', 'api')
+                . ':' . $this->option('token'),
+            CURLOPT_HTTPAUTH       => CURLAUTH_BASIC,
             CURLOPT_HTTPHEADER     => [
-                'Authorization: Token ' . $token,
                 'Content-Type: application/json',
+                'Accept: application/json',
             ],
         ]);
 
@@ -375,14 +395,29 @@ class Newsletter
             throw new \Exception('listmonk request failed: ' . $error);
         }
 
-        $decoded = json_decode((string)$body, true);
+        return [$status, (string)$body, json_decode((string)$body, true)];
+    }
 
-        if ($status >= 400) {
-            $message = $decoded['error'] ?? $decoded['message'] ?? $body;
+    /**
+     * A readable message out of listmonk's error response
+     */
+    protected function errorMessage(int $status, mixed $decoded, string $body): string
+    {
+        $message = is_array($decoded) === true
+            ? ($decoded['error'] ?? $decoded['message'] ?? null)
+            : null;
 
-            throw new \Exception('listmonk responded with ' . $status . ': ' . $message);
+        if (is_array($message) === true) {
+            $message = implode(', ', array_filter(array_map(
+                fn ($value) => trim((string)$value),
+                $message
+            )));
         }
 
-        return is_array($decoded) ? $decoded : [];
+        if (empty($message) === false) {
+            return 'listmonk responded with ' . $status . ': ' . $message;
+        }
+
+        return 'listmonk responded with ' . $status . ': ' . substr($body, 0, 300);
     }
 }
