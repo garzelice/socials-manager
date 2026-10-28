@@ -72,7 +72,11 @@ creates the campaign with the rendered markdown and the ticked lists, then
 delivery.
 
 listmonk sends asynchronously, so a running campaign is all the API reports.
-The button opens the campaign page, where the actual delivery can be watched.
+The button opens the editor of the new campaign at
+`{url}/admin/campaigns/{id}`, where the actual delivery can be watched. `/admin`
+is listmonk's own path (`uriAdmin = "/admin"` in `handlers.go`, not
+configurable) – the same kind of fixed segment as the `/api` the requests use,
+appended to the configured `url`.
 
 ### Markdown in the content
 
@@ -223,3 +227,16 @@ Worth knowing when writing one:
 - `$this->withCaption()` appends the caption of an image or video block.
 - Markdown has no video, so a video block becomes a link – with the poster as
   the clickable image when there is one.
+
+## Tests
+
+```
+php site/plugins/garzelice-social/tests/campaign.php
+```
+
+A plain PHP script with no framework behind it (there is no test runner in this
+project) that runs the client against a fake transport: no listmonk instance has
+to be reachable and no campaign is created, sent or deleted. It asserts the
+exact shape of what would go over the wire – paths, payload keys, request order –
+and the campaign link the send button opens. It exits non-zero on the first wrong
+check, so it can sit in a deploy step.

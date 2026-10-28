@@ -225,13 +225,20 @@ class Newsletter
     }
 
     /**
-     * The page to review a campaign on
+     * The editor page of a campaign, where the delivery can be watched
+     *
+     * `/admin` is listmonk's own path (`uriAdmin = "/admin"` in handlers.go,
+     * not configurable) and just as much a part of the instance as the `/api`
+     * the requests use – so it goes on top of the configured url.
+     *
+     * The tab-less form is the canonical one. Campaigns take a `:tab` of
+     * `content`, `attribs` or `archive`, none of which is the editor itself.
      */
     public function campaignUrl(int $id): string
     {
         $base = rtrim((string)$this->option('url'), '/');
 
-        return $base . '/campaigns/' . $id . '/edit';
+        return $base . '/admin/campaigns/' . $id;
     }
 
     /**
