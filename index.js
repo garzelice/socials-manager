@@ -30,6 +30,24 @@ const labels = {
 };
 
 /**
+ * Workflow status of a post as status chip in the posts table,
+ * with the color themes of the wireframe (see `workflow_status`
+ * in `site/blueprints/pages/post.yml` for the options)
+ */
+const workflowStatus = {
+	wartet_text_feedback: { label: "Wartet auf Text-Feedback", theme: "negative" },
+	wartet_auf_visuelles_feedback: {
+		label: "Wartet auf Visuelles Feedback",
+		theme: "negative"
+	},
+	in_bearbeitung: { label: "In Bearbeitung", theme: "light" },
+	freigabe_offen: { label: "Freigabe offen", theme: "notice" },
+	ready_to_post: { label: "Ready to Post", theme: "warning" },
+	geplant: { label: "Geplant", theme: "info" },
+	veroeffentlicht: { label: "Veröffentlicht", theme: "positive" }
+};
+
+/**
  * Turns Panel file objects into previewable images
  */
 const normalizeImages = (images) => {
@@ -425,6 +443,14 @@ const newsletterListsDialog = {
 
 panel.plugin("garzelice/social", {
 	fields: {
+		/**
+		 * The posts table field; only the PHP side differs from the
+		 * pagelist field (built-in web status flag dropped, workflow
+		 * chip first), the Vue component stays the same
+		 */
+		"posts-list": {
+			extends: "k-pagelist-field"
+		},
 		"social-overwrite": {
 			extends: "k-toggle-field",
 			props: {
@@ -802,6 +828,86 @@ panel.plugin("garzelice/social", {
 	},
 
 	components: {
+		/**
+		 * Table cell for the "Status" column of the posts table:
+		 * a themed tag with a status dot (see the wireframe)
+		 */
+		"k-table-chip-cell": {
+			props: ["column", "disabled", "field", "row", "value"],
+			computed: {
+				status() {
+					return (
+						workflowStatus[this.value] ?? {
+							label: this.value,
+							theme: "light"
+						}
+					);
+				}
+			},
+			template: `
+				<k-tag :theme="status.theme" element="span" class="k-post-chip">
+					<span class="k-post-chip-dot" />
+					{{ status.label }}
+				</k-tag>
+			`
+		},
+
+		/**
+		 * Table cell for the "Zuständig" column of the posts table:
+		 * initials avatar and the name of the responsible person
+		 */
+		"k-table-user-cell": {
+			props: ["column", "disabled", "field", "row", "value"],
+			computed: {
+				/**
+				 * "Niemand" comes from `PostPage::assignee()` for
+				 * posts without a responsible person
+				 */
+				unassigned() {
+					return this.value === "Niemand";
+				},
+				initials() {
+					if (this.unassigned === true) {
+						return "–";
+					}
+
+					return String(this.value ?? "")
+						.split(" ")
+						.filter((part) => part !== "")
+						.slice(0, 2)
+						.map((part) => part[0].toUpperCase())
+						.join("");
+				}
+			},
+			template: `
+				<span class="k-post-user" :data-empty="unassigned">
+					<span class="k-post-user-avatar">{{ initials }}</span>
+					<span class="k-post-user-name">{{ value }}</span>
+				</span>
+			`
+		},
+
+		/**
+		 * Table cell for the "Termin" column of the posts table: the
+		 * date label of the post, with a sub line when the date is
+		 * only a rough period (`dateLabel` joins the period with an
+		 * en dash, fixed dates never contain one)
+		 */
+		"k-table-date-cell": {
+			props: ["column", "disabled", "field", "row", "value"],
+			computed: {
+				isFuzzy() {
+					return String(this.value ?? "").includes("–");
+				}
+			},
+			template: `
+				<span class="k-post-date" :data-fuzzy="isFuzzy">
+					<span class="k-post-date-main">{{ value }}</span>
+					<span v-if="isFuzzy" class="k-post-date-sub">Zeitraum</span>
+				</span>
+			`
+		},
+
 		"k-newsletter-preview-dialog": newsletterPreviewDialog,
 		"k-newsletter-lists-dialog": newsletterListsDialog
 	},

@@ -147,6 +147,7 @@ function garzelice_newsletter(Page $page): \Kirby\Garzelice\Newsletter
 
 Kirby::plugin('garzelice/social', [
     'fields' => [
+        'posts-list' => 'Kirby\Garzelice\PostsListField',
         'social-overwrite' => 'Kirby\Garzelice\SocialOverwriteField',
         'instagram-preview' => 'Kirby\Garzelice\InstagramPreviewField',
         'telegram-preview' => 'Kirby\Garzelice\TelegramPreviewField'

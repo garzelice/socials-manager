@@ -1,455 +1,139 @@
-.k-instagram-preview .k-instagram-post {
-	--instagram-color-border: var(--color-border);
-	--instagram-color-text: var(--color-text);
-	--instagram-color-dimmed: var(--color-text-dimmed);
+/**
+ * Styling for the merged posts table on the Posts page
+ * (`site/blueprints/pages/posts.yml`), following the wireframe
+ * `wireframes/index.html`
+ */
 
-	background: var(--color-background);
-	border: var(--spacing-px) solid var(--instagram-color-border);
-	border-radius: var(--rounded-xl);
-	box-shadow: var(--shadow-sm);
-	color: var(--instagram-color-text);
-	font-family: var(--font-sans);
-	overflow: hidden;
+table:has([data-column-id="assignee"]) {
+  .k-field-name-posts tbody tr {
+    height: 4rem;
+  }
+
+  .k-table-cell:has(.k-frame), .k-table-column:nth-child(3) {
+    width: 4rem !important;
+
+    &>* {
+      height: 4rem;
+      width: 4rem
+    }
+  }
 }
 
-/* Header */
-.k-instagram-post-header {
+
+/* ---- Hide the row-number column ----------------------------------
+   `k-table` always renders a leading `#` index column for list
+   fields, which the wireframe doesn't have. */
+
+.k-field-name-posts .k-table .k-table-index-column {
+	display: none;
+}
+
+/* ---- Status chip ------------------------------------------------- */
+
+.k-table-cell:has(.k-post-chip) {
+  padding: 0.25rem;
+}
+
+.k-post-chip.k-tag {
+	max-width: 100%;
+}
+.k-post-chip .k-tag-text {
+	display: inline-flex;
+	align-items: center;
+}
+
+.k-post-chip-dot {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--theme-color-600, var(--color-gray-500));
+	flex-shrink: 0;
+	margin-inline-end: 0.35rem;
+}
+
+/* the light tag has no theme color, so its dot stays gray */
+.k-post-chip.k-tag[data-theme="light"] .k-post-chip-dot {
+	background: var(--color-gray-500);
+}
+
+/* ---- Zuständig --------------------------------------------------- */
+
+.k-table-cell:has(.k-post-user) {
+  padding: 0.25rem;
+}
+
+.k-post-user {
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-2);
-	padding: var(--spacing-3);
-}
-
-.k-instagram-avatar {
-	align-items: center;
-	background: linear-gradient(
-		45deg,
-		var(--color-yellow-400),
-		var(--color-pink-500),
-		var(--color-purple-600)
-	);
-	border-radius: 50%;
-	color: var(--color-white);
-	display: flex;
-	flex: 0 0 auto;
-	font-size: var(--text-sm);
-	font-weight: var(--font-bold);
-	height: var(--spacing-8);
-	justify-content: center;
-	overflow: hidden;
-	width: var(--spacing-8);
-}
-
-.k-instagram-avatar img {
-	height: 100%;
-	object-fit: cover;
-	width: 100%;
-}
-
-.k-instagram-handle {
-	font-size: var(--text-sm);
-	font-weight: var(--font-bold);
-}
-
-.k-instagram-menu {
-	color: var(--instagram-color-text);
-	margin-left: auto;
-}
-
-/* Carousel */
-.k-instagram-carousel {
-	background: var(--color-black);
-	overflow: hidden;
-	position: relative;
-}
-
-.k-instagram-slides {
-	display: flex;
-	transition: transform 0.3s ease;
-
-	figure.k-frame.k-image-frame.k-image {
-	  --fit: contain !important;
-	}
-}
-
-.k-instagram-slides > * {
-	flex: 0 0 100%;
-	margin: 0;
 	min-width: 0;
 }
 
-.k-instagram-nav {
-	align-items: center;
-	background: rgb(0 0 0 / 40%);
+.k-post-user-avatar {
+	width: 1rem;
+	height: 1rem;
 	border-radius: 50%;
-	color: var(--color-white);
-	cursor: pointer;
-	display: flex;
-	height: var(--spacing-8);
-	justify-content: center;
-	opacity: 0;
-	position: absolute;
-	top: 50%;
-	transform: translateY(-50%);
-	transition: opacity 0.2s ease;
-	width: var(--spacing-8);
-	z-index: 2;
-}
-
-.k-instagram-carousel:hover .k-instagram-nav {
-	opacity: 1;
-}
-
-.k-instagram-nav:focus-visible {
-	opacity: 1;
-	outline: var(--spacing-px) solid var(--color-white);
-}
-
-.k-instagram-nav::before {
-	/* enlarge the click area without overlapping the image */
-	content: "";
-	inset: calc(var(--spacing-4) * -1);
-	position: absolute;
-}
-
-.k-instagram-nav-before {
-	left: 0;
-}
-
-.k-instagram-nav-after {
-	right: 0;
-}
-
-.k-instagram-dots {
-	bottom: var(--spacing-2);
-	display: flex;
-	gap: var(--spacing-1);
-	justify-content: center;
-	left: 0;
-	position: absolute;
-	right: 0;
-	z-index: 2;
-}
-
-.k-instagram-dot {
-	background: rgb(255 255 255 / 40%);
-	border-radius: 50%;
-	cursor: pointer;
-	height: var(--spacing-1);
-	padding: 0;
-	transition: background 0.2s ease;
-	width: var(--spacing-1);
-}
-
-.k-instagram-dot:hover {
-	background: rgb(255 255 255 / 70%);
-}
-
-.k-instagram-dots .k-instagram-dot-active {
-	background: var(--color-white);
-}
-
-/* Empty state */
-.k-instagram-empty {
-	align-items: center;
-	aspect-ratio: 4 / 5;
-	background: var(--color-gray-200);
-	color: var(--instagram-color-dimmed);
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-2);
-	justify-content: center;
-}
-
-.k-instagram-empty .k-icon {
-	height: var(--spacing-8);
-	width: var(--spacing-8);
-}
-
-.k-instagram-empty span {
-	font-size: var(--text-xs);
-}
-
-/* Actions */
-.k-instagram-actions {
-	display: flex;
-	justify-content: space-between;
-	padding: var(--spacing-3) var(--spacing-3) var(--spacing-1);
-}
-
-.k-instagram-actions-group {
-	display: flex;
-	gap: var(--spacing-4);
-}
-
-.k-instagram-actions .k-icon {
-	height: var(--spacing-6);
-	width: var(--spacing-6);
-}
-
-/* Caption */
-.k-instagram-caption {
-	font-size: var(--text-sm);
-	line-height: 1.4;
-	margin: 0;
-	padding: 0 var(--spacing-3) var(--spacing-3);
-}
-
-.k-instagram-caption-text {
-	overflow-wrap: anywhere;
-	white-space: pre-wrap;
-}
-
-.k-instagram-caption-clamped {
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
-	overflow: hidden;
-}
-
-.k-instagram-more {
-	color: var(--instagram-color-dimmed);
-	cursor: pointer;
-	font: inherit;
-	padding: 0;
-}
-
-.k-instagram-more:hover {
-	color: var(--instagram-color-text);
-}
-
-/* Telegram */
-.k-telegram-preview .k-telegram-chat {
-	--telegram-color-accent: var(--color-blue-500);
-	--telegram-color-border: var(--color-border);
-	--telegram-color-text: var(--color-text);
-	--telegram-color-dimmed: var(--color-text-dimmed);
-
-	background: var(--color-gray-100);
-	border: var(--spacing-px) solid var(--telegram-color-border);
-	border-radius: var(--rounded-xl);
-	box-shadow: var(--shadow-sm);
-	color: var(--telegram-color-text);
-	font-family: var(--font-sans);
-	overflow: hidden;
-}
-
-/* Chat header */
-.k-telegram-chat-header {
-	align-items: center;
-	background: var(--color-background);
-	border-bottom: var(--spacing-px) solid var(--telegram-color-border);
-	display: flex;
-	gap: var(--spacing-2);
-	padding: var(--spacing-3);
-}
-
-.k-telegram-avatar {
-	align-items: center;
-	background: linear-gradient(
-		45deg,
-		var(--color-blue-400),
-		var(--color-blue-600)
-	);
-	border-radius: 50%;
-	color: var(--color-white);
-	display: flex;
-	flex: 0 0 auto;
-	font-size: var(--text-sm);
-	font-weight: var(--font-bold);
-	height: var(--spacing-8);
-	justify-content: center;
-	overflow: hidden;
-	width: var(--spacing-8);
-}
-
-.k-telegram-avatar img {
-	height: 100%;
-	object-fit: cover;
-	width: 100%;
-}
-
-.k-telegram-identity {
-	display: flex;
-	flex-direction: column;
-	line-height: 1.3;
-	min-width: 0;
-}
-
-.k-telegram-name {
-	font-size: var(--text-sm);
-	font-weight: var(--font-bold);
-}
-
-.k-telegram-subtitle {
-	color: var(--telegram-color-dimmed);
-	font-size: var(--text-xs);
-}
-
-.k-telegram-menu {
-	color: var(--telegram-color-dimmed);
-	margin-left: auto;
-}
-
-/* Messages */
-.k-telegram-messages {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacing-3);
-	min-height: 12rem;
-	padding: var(--spacing-3);
-	background: url("/assets/images/telegram-background.svg") light-dark(var(--color-gray-300), var(--color-gray-850));
-}
-
-.k-telegram-bubble {
-	background: var(--color-background);
-	border-radius: var(--rounded-xl);
-	box-shadow: var(--shadow-sm);
-	max-width: 92%;
-	padding: var(--spacing-2) var(--spacing-3);
-}
-
-.k-telegram-bubble-media {
-	padding: 0;
-}
-
-.k-telegram-bubble-media .k-telegram-body {
-	padding: var(--spacing-2) var(--spacing-3) var(--spacing-2);
-}
-
-/* Media, either a single image or an album grid */
-.k-telegram-media {
+	background: var(--color-gray-300);
+	color: var(--color-gray-700);
 	display: grid;
-	gap: var(--spacing-px);
-}
-
-.k-telegram-media-one {
-	grid-template-columns: 1fr;
-}
-
-.k-telegram-media-two,
-.k-telegram-media-three,
-.k-telegram-media-grid {
-	grid-template-columns: 1fr 1fr;
-}
-
-.k-telegram-media-three > :first-child {
-	grid-column: 1 / -1;
-}
-
-.k-telegram-media figure {
-	margin: 0;
-}
-
-.k-telegram-slide {
-	position: relative;
-}
-
-.k-telegram-slide-hidden {
-	align-items: center;
-	background: rgb(0 0 0 / 50%);
-	color: var(--color-white);
-	display: flex;
-	font-size: var(--text-lg);
+	place-items: center;
+	font-size: 0.625rem;
 	font-weight: var(--font-bold);
-	inset: 0;
-	justify-content: center;
-	position: absolute;
+	flex-shrink: 0;
 }
 
-/* Message text */
-.k-telegram-text {
+.k-post-user-name {
 	font-size: var(--text-sm);
-	line-height: 1.4;
-	margin: 0;
-}
-
-.k-telegram-text-content {
-	overflow-wrap: anywhere;
-	white-space: pre-wrap;
-}
-
-.k-telegram-text-clamped {
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 5;
+	color: var(--color-text-dimmed);
 	overflow: hidden;
-}
-
-.k-telegram-more {
-	color: var(--telegram-color-accent);
-	cursor: pointer;
-	font: inherit;
-	font-weight: var(--font-bold);
-	padding: 0;
-}
-
-.k-telegram-more:hover {
-	text-decoration: underline;
-}
-
-.k-telegram-time {
-	color: var(--telegram-color-dimmed);
-	display: block;
-	font-size: var(--text-xs);
-	margin-top: var(--spacing-1);
-	text-align: right;
-}
-
-/* Empty state */
-.k-telegram-empty {
-	align-items: center;
-	color: var(--telegram-color-dimmed);
-	font-size: var(--text-xs);
-	gap: var(--spacing-2);
-	justify-content: center;
-	margin: auto;
-	padding: var(--spacing-6) var(--spacing-3);
-	text-align: center;
-}
-
-.k-telegram-empty .k-icon {
-	height: var(--spacing-8);
-	width: var(--spacing-8);
-}
-
-/* Composer */
-.k-telegram-composer {
-	align-items: center;
-	background: var(--color-background);
-	border-top: var(--spacing-px) solid var(--telegram-color-border);
-	display: flex;
-	gap: var(--spacing-2);
-	padding: var(--spacing-2) var(--spacing-3);
-}
-
-.k-telegram-composer-text {
-	background: var(--color-gray-100);
-	border-radius: 50%;
-	color: var(--telegram-color-dimmed);
-	flex: 1 1 auto;
-	font-size: var(--text-xs);
-	overflow: hidden;
-	padding: var(--spacing-2) var(--spacing-3);
+	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+/* empty state: dashed placeholder avatar for "Niemand" */
+.k-post-user[data-empty="true"] .k-post-user-avatar {
+	background: none;
+	outline: 1px dashed var(--color-gray-400);
+	color: var(--color-gray-500);
+}
+
+/* ---- Termin ------------------------------------------------------ */
+
+.k-post-date {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	padding-block: var(--spacing-1);
+}
+
+.k-post-date-main {
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	color: var(--color-text);
 	white-space: nowrap;
 }
 
-.k-telegram-composer .k-icon {
-	background: var(--telegram-color-accent);
-	border-radius: 50%;
-	color: var(--color-white);
-	flex: 0 0 auto;
-	height: var(--spacing-8);
-	padding: var(--spacing-2);
-	width: var(--spacing-8);
+.k-post-date-sub {
+	font-size: 0.65rem;
+	color: var(--color-text-dimmed);
+	white-space: nowrap;
 }
 
-/* Newsletter preview */
-.k-newsletter-preview-frame {
-	background: var(--color-white);
-	border: 0;
-	border-radius: var(--rounded-lg);
-	height: 70vh;
-	width: 100%;
+/* rough dates get the fuzzy look of the wireframe */
+.k-post-date[data-fuzzy="true"] {
+	background: color-mix(
+		in srgb,
+		var(--color-yellow-400) 30%,
+		var(--panel-color-back)
+	);
+	border: 1px dashed var(--color-yellow-700);
+	border-radius: var(--rounded-sm);
+	padding: 0.25rem 0.5rem;
+	width: fit-content;
+}
+.k-post-date[data-fuzzy="true"] .k-post-date-main {
+	color: var(--color-yellow-900);
+}
+.k-post-date[data-fuzzy="true"] .k-post-date-sub {
+	color: var(--color-yellow-800);
 }
