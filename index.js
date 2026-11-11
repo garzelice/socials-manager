@@ -280,7 +280,8 @@ const filename = (header) => {
 /**
  * Truncation handling shared by the caption and the message text
  *
- * Sections provide a `text` computed and render a `ref="text"` element
+ * The preview fields provide a `text` computed and render a
+ * `ref="text"` element
  */
 const clamp = {
 	data() {
@@ -446,19 +447,20 @@ panel.plugin("garzelice/social", {
 					const { text, files } = flattenBlocks(changes[this.source]);
 					const source = { text, images: files };
 
+					// Vue 3 tracks new properties on reactive objects,
+					// so a plain assignment is enough
 					for (const part in this.copy) {
 						if (part in source) {
-							this.$set(changes, this.copy[part], source[part]);
+							changes[this.copy[part]] = source[part];
 						}
 					}
 				}
 			}
-		}
-	},
-	sections: {
+		},
+
 		"instagram-preview": {
 			template: `
-				<k-section :label="label" class="k-instagram-preview">
+				<k-field :input="false" :label="label" class="k-instagram-preview">
 					<article class="k-instagram-post">
 						<header class="k-instagram-post-header">
 							<span class="k-instagram-avatar">
@@ -549,15 +551,11 @@ panel.plugin("garzelice/social", {
 							>{{ $t("more") }}</button>
 						</p>
 					</article>
-				</k-section>
+				</k-field>
 			`,
 			mixins: [clamp],
 			props: {
 				account: {
-					type: Object,
-					default: () => ({})
-				},
-				content: {
 					type: Object,
 					default: () => ({})
 				},
@@ -569,6 +567,14 @@ panel.plugin("garzelice/social", {
 				};
 			},
 			computed: {
+				/**
+				 * The live content of the post: the changes version
+				 * includes unsaved edits, so the preview shows exactly
+				 * what a click on publish would send out
+				 */
+				content() {
+					return this.$panel.content.versions()?.changes ?? {};
+				},
 				text() {
 					return this.source.text;
 				},
@@ -624,7 +630,7 @@ panel.plugin("garzelice/social", {
 		},
 		"telegram-preview": {
 			template: `
-				<k-section :label="label" class="k-telegram-preview">
+				<k-field :input="false" :label="label" class="k-telegram-preview">
 					<article class="k-telegram-chat">
 						<header class="k-telegram-chat-header">
 							<span class="k-telegram-avatar">
@@ -695,15 +701,11 @@ panel.plugin("garzelice/social", {
 							</p>
 						</div>
 					</article>
-				</k-section>
+				</k-field>
 			`,
 			mixins: [clamp],
 			props: {
 				channel: {
-					type: Object,
-					default: () => ({})
-				},
-				content: {
 					type: Object,
 					default: () => ({})
 				},
@@ -715,6 +717,14 @@ panel.plugin("garzelice/social", {
 				};
 			},
 			computed: {
+				/**
+				 * The live content of the post: the changes version
+				 * includes unsaved edits, so the preview shows exactly
+				 * what a click on publish would send out
+				 */
+				content() {
+					return this.$panel.content.versions()?.changes ?? {};
+				},
 				text() {
 					return this.source.text;
 				},
