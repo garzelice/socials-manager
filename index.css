@@ -61,8 +61,15 @@ table:has([data-column-id="assignee"]) {
 
 /* ---- Zuständig --------------------------------------------------- */
 
-.k-table-cell:has(.k-post-user) {
+.k-table-cell:has(.k-post-user-group) {
   padding: 0.25rem;
+}
+
+.k-post-user-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .k-post-user {
@@ -85,12 +92,27 @@ table:has([data-column-id="assignee"]) {
   flex-shrink: 0;
 }
 
+.k-post-user-avatar--review {
+  background: none;
+  outline: 1px solid var(--color-gray-400);
+  color: var(--color-text-dimmed);
+}
+
+.k-post-user-avatar--review .k-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
 .k-post-user-name {
   font-size: var(--text-sm);
   color: var(--color-text-dimmed);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.k-post-user--review .k-post-user-name {
+  font-size: var(--text-xs);
 }
 
 /* empty state: dashed placeholder avatar for "Niemand" */

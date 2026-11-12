@@ -70,11 +70,19 @@ class PostStatusNotifications
 		}
 
 		if (in_array($status, self::REVIEW, true) === true) {
-			self::notify($newPage, $newPage->userReview()->toUsers()->first(), $status);
+			self::notify(
+				$newPage,
+				$newPage->content()->get('user_review')->toUsers()->first(),
+				$status
+			);
 		}
 
 		if (in_array($status, self::RESPONSIBLE, true) === true) {
-			self::notify($newPage, $newPage->userResponsible()->toUsers()->first(), $status);
+			self::notify(
+				$newPage,
+				$newPage->content()->get('user_responsible')->toUsers()->first(),
+				$status
+			);
 		}
 	}
 

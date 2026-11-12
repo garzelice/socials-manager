@@ -2,6 +2,7 @@
 
 namespace Kirby\Garzelice;
 
+use Kirby\Cms\ModelWithContent;
 use Kirby\Form\Field\PageListField;
 
 /**
@@ -34,5 +35,24 @@ class PostsListField extends PageListField
 		return $workflow === null
 			? $columns
 			: ['workflow' => $workflow, ...$columns];
+	}
+
+	/**
+	 * Adds the review person to every row so the "Zuständig" cell
+	 * can show the responsible and the review person together,
+	 * without a column of its own.
+	 */
+	protected function row(ModelWithContent $model): array
+	{
+		$row = parent::row($model);
+
+		if (
+			array_key_exists('assignee', $row) === true &&
+			method_exists($model, 'reviewer') === true
+		) {
+			$row['reviewer'] = $model->reviewer()->value();
+		}
+
+		return $row;
 	}
 }
