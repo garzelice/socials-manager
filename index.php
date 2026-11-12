@@ -2,6 +2,8 @@
 
 use Kirby\Cms\App;
 use Kirby\Cms\Page;
+use Kirby\Cms\User;
+use Kirby\Garzelice\PostStatusNotifications;
 use Kirby\Http\Response;
 
 require_once __DIR__ . '/src/bootstrap.php';
@@ -157,6 +159,19 @@ Kirby::plugin('garzelice/social', [
         'social' => fn () => [
             'buttons' => garzelice_social_buttons(),
         ],
+    ],
+
+    'hooks' => [
+        'page.update:after' => function ($newPage, $oldPage) {
+            PostStatusNotifications::dispatch($newPage, $oldPage);
+        },
+    ],
+
+    'templates' => [
+        // email templates for the workflow status notifications
+        // (text + html), see `templates/emails/post-status.php`
+        'emails/post-status'      => __DIR__ . '/templates/emails/post-status.php',
+        'emails/post-status.html' => __DIR__ . '/templates/emails/post-status.html.php',
     ],
 
     'api' => [
