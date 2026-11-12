@@ -446,12 +446,34 @@ const newsletterListsDialog = {
 panel.plugin("garzelice/social", {
   fields: {
     /**
-     * The posts table field; only the PHP side differs from the
-     * pagelist field (built-in web status flag dropped, workflow
-     * chip first), the Vue component stays the same
+     * The posts table field; the PHP side drops the built-in web
+     * status flag and moves the workflow chip first. Dropping a row
+     * stores an invisible sort key between the new neighbours
+     * instead of changing the page position, so the list can stay
+     * filtered and still sort by date by default.
      */
     "posts-list": {
-      extends: "k-pagelist-field"
+      extends: "k-pagelist-field",
+      methods: {
+        async onChange(event) {
+          const type = event.added ? "added" : event.moved ? "moved" : null;
+
+          if (type === null || this.isSortable !== true) {
+            return;
+          }
+
+          const element = event[type].element;
+          const index =
+            event[type].newIndex + (this.state.pagination.offset ?? 0);
+
+          await this.request(() =>
+            this.$api.post("garzelice-social/sort", {
+              page: element.id,
+              index
+            })
+          );
+        }
+      }
     },
     "social-overwrite": {
       extends: "k-toggle-field",

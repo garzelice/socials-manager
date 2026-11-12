@@ -5,7 +5,8 @@
  */
 
 table:has([data-column-id="assignee"]) {
-  .k-field-name-posts tbody tr {
+  .k-field-name-posts tbody tr,
+  .k-field-name-posts_archive tbody tr {
     height: 4rem;
   }
 
@@ -21,11 +22,34 @@ table:has([data-column-id="assignee"]) {
 }
 
 
-/* ---- Hide the row-number column ----------------------------------
-   `k-table` always renders a leading `#` index column for list
-   fields, which the wireframe doesn't have. */
+/* ---- Drag handle column ------------------------------------------
+   `k-table` renders a leading `#` index column for list fields,
+   which the wireframe doesn't have. But that column is also where
+   Kirby puts the drag & drop handle. So keep a slim column, hide
+   the numbers, and let the handle appear on row hover. */
 
 .k-field-name-posts .k-table .k-table-index-column {
+  display: table-cell;
+  width: 2.5rem;
+  padding: 0;
+  text-align: center;
+}
+
+/* no row numbers */
+.k-field-name-posts .k-table .k-table-index-column .k-table-index {
+  display: none;
+}
+
+/* keep the "#" out of the header */
+.k-field-name-posts .k-table thead .k-table-index-column {
+  color: transparent;
+}
+
+/* ---- Archive table -----------------------------------------------
+   The archive is not sortable, so it doesn't need the drag handle
+   column: hide it entirely like the wireframe. */
+
+.k-field-name-posts_archive .k-table .k-table-index-column {
   display: none;
 }
 

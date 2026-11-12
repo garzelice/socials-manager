@@ -18,6 +18,35 @@ use Kirby\Form\Field\PageListField;
  */
 class PostsListField extends PageListField
 {
+	/**
+	 * The table sorts by the invisible `sortKey()` of each post, so
+	 * the native rule that disables drag & drop for `sortBy` and
+	 * `query` fields doesn't apply here. Dropping a post writes its
+	 * `sort_key` through the plugin's sort API (`PostOrder`).
+	 */
+	public function sortable(): bool
+	{
+		return $this->sortable === true &&
+			$this->collector()->isSearching() === false;
+	}
+
+	/**
+	 * Drag & drop only writes the invisible `sort_key` (see
+	 * `PostOrder`), it never touches the page position. So every
+	 * post in the table can be dragged, not just listed ones
+	 * (which the native `sort` permission would allow).
+	 */
+	public function toItem(ModelWithContent $model): array
+	{
+		$item = parent::toItem($model);
+
+		if (isset($item['permissions']) === true) {
+			$item['permissions']['sort'] = true;
+		}
+
+		return $item;
+	}
+
 	protected function defineColumns(): array
 	{
 		$columns = parent::defineColumns();

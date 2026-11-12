@@ -3,6 +3,7 @@
 use Kirby\Cms\App;
 use Kirby\Cms\Page;
 use Kirby\Cms\User;
+use Kirby\Garzelice\PostOrder;
 use Kirby\Garzelice\PostStatusNotifications;
 use Kirby\Http\Response;
 
@@ -176,6 +177,38 @@ Kirby::plugin('garzelice/social', [
 
     'api' => [
         'routes' => [
+            [
+                'pattern' => 'garzelice-social/sort',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+                    $index = $input['index'] ?? null;
+
+                    if (
+                        $page === null ||
+                        $page->intendedTemplate()->name() !== 'post' ||
+                        $page->parent()?->id() !== 'posts' ||
+                        is_numeric($index) === false ||
+                        (int)$index < 0
+                    ) {
+                        return Response::json(['message' => 'Invalid request'], 400);
+                    }
+
+                    try {
+                        return Response::json([
+                            'page'    => $page->id(),
+                            'sortKey' => PostOrder::move($page, (int)$index),
+                        ]);
+                    } catch (\Kirby\Exception\PermissionException $e) {
+                        return Response::json(['message' => $e->getMessage()], 403);
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 400);
+                    }
+                },
+            ],
+
             [
                 'pattern' => 'garzelice-social/media',
                 'method'  => 'POST',
