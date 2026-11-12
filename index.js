@@ -35,12 +35,14 @@ const labels = {
  * in `site/blueprints/pages/post.yml` for the options)
  */
 const workflowStatus = {
+  idee: { label: "Idee", theme: "purple" },
+  nicht_begonnen: { label: "Nicht Begonnen", theme: "passive" },
+  in_bearbeitung: { label: "In Bearbeitung", theme: "light" },
   wartet_text_feedback: { label: "Wartet auf Text-Feedback", theme: "negative" },
   wartet_auf_visuelles_feedback: {
     label: "Wartet auf Visuelles Feedback",
     theme: "negative"
   },
-  in_bearbeitung: { label: "In Bearbeitung", theme: "light" },
   freigabe_offen: { label: "Freigabe offen", theme: "notice" },
   ready_to_post: { label: "Ready to Post", theme: "warning" },
   geplant: { label: "Geplant", theme: "info" },

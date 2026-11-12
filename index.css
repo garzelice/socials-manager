@@ -32,11 +32,12 @@ table:has([data-column-id="assignee"]) {
 /* ---- Status chip ------------------------------------------------- */
 
 .k-table-cell:has(.k-post-chip) {
-  padding: 0.25rem;
+  padding: 0.5rem;
 }
 
 .k-post-chip.k-tag {
   max-width: 100%;
+  width: fit-content;
 }
 
 .k-post-chip .k-tag-text {

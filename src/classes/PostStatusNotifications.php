@@ -41,13 +41,15 @@ class PostStatusNotifications
 	 * `workflowStatus` map in index.js
 	 */
 	public const LABELS = [
-		'wartet_text_feedback'         => 'Wartet auf Text-Feedback',
+		'idee'                          => 'Idee',
+		'nicht_begonnen'                => 'Nicht Begonnen',
+		'in_bearbeitung'                => 'In Bearbeitung',
+		'wartet_text_feedback'          => 'Wartet auf Text-Feedback',
 		'wartet_auf_visuelles_feedback' => 'Wartet auf Visuelles Feedback',
-		'in_bearbeitung'               => 'In Bearbeitung',
-		'freigabe_offen'               => 'Freigabe offen',
-		'ready_to_post'                => 'Ready to Post',
-		'geplant'                      => 'Geplant',
-		'veroeffentlicht'              => 'Veröffentlicht',
+		'freigabe_offen'                => 'Freigabe offen',
+		'ready_to_post'                 => 'Ready to Post',
+		'geplant'                       => 'Geplant',
+		'veroeffentlicht'               => 'Veröffentlicht',
 	];
 
 	/**
