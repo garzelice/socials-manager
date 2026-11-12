@@ -5,8 +5,8 @@
  * (`account: { handle: …, avatar: … }`)
  */
 const account = {
-	handle: "mauzen.festival",
-	avatar: null
+  handle: "mauzen.festival",
+  avatar: null
 };
 
 /**
@@ -16,17 +16,17 @@ const account = {
  * (`channel: { name: …, avatar: … }`)
  */
 const channel = {
-	name: "Mauzen Festival",
-	subtitle: "3 subscribers",
-	avatar: null
+  name: "Mauzen Festival",
+  subtitle: "3 subscribers",
+  avatar: null
 };
 
 /**
  * Static texts the previews need, which the Panel has no translation for
  */
 const labels = {
-	composer: "Nachricht schreiben",
-	empty: "Noch keine Nachricht"
+  composer: "Nachricht schreiben",
+  empty: "Noch keine Nachricht"
 };
 
 /**
@@ -35,108 +35,108 @@ const labels = {
  * in `site/blueprints/pages/post.yml` for the options)
  */
 const workflowStatus = {
-	wartet_text_feedback: { label: "Wartet auf Text-Feedback", theme: "negative" },
-	wartet_auf_visuelles_feedback: {
-		label: "Wartet auf Visuelles Feedback",
-		theme: "negative"
-	},
-	in_bearbeitung: { label: "In Bearbeitung", theme: "light" },
-	freigabe_offen: { label: "Freigabe offen", theme: "notice" },
-	ready_to_post: { label: "Ready to Post", theme: "warning" },
-	geplant: { label: "Geplant", theme: "info" },
-	veroeffentlicht: { label: "Veröffentlicht", theme: "positive" }
+  wartet_text_feedback: { label: "Wartet auf Text-Feedback", theme: "negative" },
+  wartet_auf_visuelles_feedback: {
+    label: "Wartet auf Visuelles Feedback",
+    theme: "negative"
+  },
+  in_bearbeitung: { label: "In Bearbeitung", theme: "light" },
+  freigabe_offen: { label: "Freigabe offen", theme: "notice" },
+  ready_to_post: { label: "Ready to Post", theme: "warning" },
+  geplant: { label: "Geplant", theme: "info" },
+  veroeffentlicht: { label: "Veröffentlicht", theme: "positive" }
 };
 
 /**
  * Turns Panel file objects into previewable images
  */
 const normalizeImages = (images) => {
-	if (Array.isArray(images) === false) {
-		return [];
-	}
+  if (Array.isArray(images) === false) {
+    return [];
+  }
 
-	return images
-		.filter((image) => image !== null && image !== undefined)
-		.map((image) => ({
-			alt: image.text ?? image.filename ?? "",
-			src: image.image?.url ?? image.url ?? null
-		}))
-		.filter((image) => image.src);
+  return images
+    .filter((image) => image !== null && image !== undefined)
+    .map((image) => ({
+      alt: image.text ?? image.filename ?? "",
+      src: image.image?.url ?? image.url ?? null
+    }))
+    .filter((image) => image.src);
 };
 
 const asText = (value) => (typeof value === "string" ? value : "");
 
 const entities = {
-	amp: "&",
-	apos: "'",
-	gt: ">",
-	hellip: "…",
-	lt: "<",
-	mdash: "—",
-	nbsp: " ",
-	ndash: "–",
-	quot: '"'
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  hellip: "…",
+  lt: "<",
+  mdash: "—",
+  nbsp: " ",
+  ndash: "–",
+  quot: '"'
 };
 
 const decodeEntities = (value) =>
-	value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, code) => {
-		if (code[0] === "#") {
-			const point =
-				code[1] === "x" || code[1] === "X"
-					? parseInt(code.slice(2), 16)
-					: parseInt(code.slice(1), 10);
+  value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, code) => {
+    if (code[0] === "#") {
+      const point =
+        code[1] === "x" || code[1] === "X"
+          ? parseInt(code.slice(2), 16)
+          : parseInt(code.slice(1), 10);
 
-			return Number.isNaN(point) === false && point <= 0x10ffff
-				? String.fromCodePoint(point)
-				: entity;
-		}
+      return Number.isNaN(point) === false && point <= 0x10ffff
+        ? String.fromCodePoint(point)
+        : entity;
+    }
 
-		return entities[code.toLowerCase()] ?? entity;
-	});
+    return entities[code.toLowerCase()] ?? entity;
+  });
 
 /**
  * The writer and list fields of the textual blocks store HTML, while
  * Instagram and Telegram only accept plain text
  */
 const htmlToText = (value) => {
-	const html = asText(value);
+  const html = asText(value);
 
-	if (html === "") {
-		return "";
-	}
+  if (html === "") {
+    return "";
+  }
 
-	return decodeEntities(
-		html
-			// whitespace between tags is never content
-			.replace(/>\s+</g, "><")
-			.replace(/<br\s*\/?>/gi, "\n")
-			// every item of a list starts a new line
-			.replace(/<li[^>]*>/gi, "\n")
-			.replace(/<\/(?:p|div|h[1-6]|blockquote|pre)>/gi, "\n\n")
-			.replace(/<[^>]*>/g, "")
-	)
-		.replace(/^[^\S\n]+/gm, "")
-		.replace(/[^\S\n]+$/gm, "")
-		.replace(/\n{3,}/g, "\n\n")
-		.trim();
+  return decodeEntities(
+    html
+      // whitespace between tags is never content
+      .replace(/>\s+</g, "><")
+      .replace(/<br\s*\/?>/gi, "\n")
+      // every item of a list starts a new line
+      .replace(/<li[^>]*>/gi, "\n")
+      .replace(/<\/(?:p|div|h[1-6]|blockquote|pre)>/gi, "\n\n")
+      .replace(/<[^>]*>/g, "")
+  )
+    .replace(/^[^\S\n]+/gm, "")
+    .replace(/[^\S\n]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 };
 
 /**
  * Text of a block, with the items of a list block kept on their own lines
  */
 const blockText = (block) => {
-	const value = block?.content?.text;
+  const value = block?.content?.text;
 
-	// the panel sends the items of a list as an array …
-	if (Array.isArray(value) === true) {
-		return value
-			.map((line) => asText(line).trim())
-			.filter((line) => line !== "")
-			.join("\n");
-	}
+  // the panel sends the items of a list as an array …
+  if (Array.isArray(value) === true) {
+    return value
+      .map((line) => asText(line).trim())
+      .filter((line) => line !== "")
+      .join("\n");
+  }
 
-	// … and everything else as html
-	return htmlToText(value);
+  // … and everything else as html
+  return htmlToText(value);
 };
 
 /**
@@ -144,15 +144,15 @@ const blockText = (block) => {
  * an array, no matter if the field allows only a single file
  */
 const firstFile = (value) => {
-	const file = Array.isArray(value) === true ? value[0] : value;
+  const file = Array.isArray(value) === true ? value[0] : value;
 
-	if (file === null || typeof file !== "object") {
-		return null;
-	}
+  if (file === null || typeof file !== "object") {
+    return null;
+  }
 
-	return typeof file.uuid === "string" || typeof file.id === "string"
-		? file
-		: null;
+  return typeof file.uuid === "string" || typeof file.id === "string"
+    ? file
+    : null;
 };
 
 /**
@@ -163,47 +163,47 @@ const firstFile = (value) => {
  * itself only contribute their poster image
  */
 const flattenBlocks = (blocks) => {
-	const text = [];
-	const images = [];
-	const files = [];
+  const text = [];
+  const images = [];
+  const files = [];
 
-	if (Array.isArray(blocks) === false) {
-		return { text: "", images, files };
-	}
+  if (Array.isArray(blocks) === false) {
+    return { text: "", images, files };
+  }
 
-	for (const block of blocks) {
-		if (block?.isHidden === true) {
-			continue;
-		}
+  for (const block of blocks) {
+    if (block?.isHidden === true) {
+      continue;
+    }
 
-		const part = blockText(block);
+    const part = blockText(block);
 
-		if (part !== "") {
-			text.push(part);
-		}
+    if (part !== "") {
+      text.push(part);
+    }
 
-		// image blocks carry a file, video blocks their poster
-		const file =
-			firstFile(block?.content?.image) ?? firstFile(block?.content?.poster);
-		// images can point to a web url instead, videos never can
-		const external =
-			block?.type === "video" ? "" : asText(block?.content?.src);
-		const src = file?.image?.url || file?.url || external || null;
+    // image blocks carry a file, video blocks their poster
+    const file =
+      firstFile(block?.content?.image) ?? firstFile(block?.content?.poster);
+    // images can point to a web url instead, videos never can
+    const external =
+      block?.type === "video" ? "" : asText(block?.content?.src);
+    const src = file?.image?.url || file?.url || external || null;
 
-		if (src !== null) {
-			images.push({
-				alt: asText(block?.content?.alt) || asText(file?.text),
-				ratio: asText(block?.content?.ratio),
-				src
-			});
-		}
+    if (src !== null) {
+      images.push({
+        alt: asText(block?.content?.alt) || asText(file?.text),
+        ratio: asText(block?.content?.ratio),
+        src
+      });
+    }
 
-		if (file !== null) {
-			files.push(file);
-		}
-	}
+    if (file !== null) {
+      files.push(file);
+    }
+  }
 
-	return { text: text.join("\n\n"), images, files };
+  return { text: text.join("\n\n"), images, files };
 };
 
 /**
@@ -214,28 +214,28 @@ const flattenBlocks = (blocks) => {
  * video itself and would end up in the download twice.
  */
 const blockFiles = (blocks) => {
-	const files = [];
+  const files = [];
 
-	if (Array.isArray(blocks) === false) {
-		return files;
-	}
+  if (Array.isArray(blocks) === false) {
+    return files;
+  }
 
-	for (const block of blocks) {
-		if (block?.isHidden === true) {
-			continue;
-		}
+  for (const block of blocks) {
+    if (block?.isHidden === true) {
+      continue;
+    }
 
-		const file =
-			block?.type === "video"
-				? firstFile(block?.content?.video)
-				: firstFile(block?.content?.image);
+    const file =
+      block?.type === "video"
+        ? firstFile(block?.content?.video)
+        : firstFile(block?.content?.image);
 
-		if (file !== null) {
-			files.push(file);
-		}
-	}
+    if (file !== null) {
+      files.push(file);
+    }
+  }
 
-	return files;
+  return files;
 };
 
 /**
@@ -246,17 +246,17 @@ const blockFiles = (blocks) => {
  * changes are included.
  */
 const channelText = (channel, content) => {
-	const blocks = flattenBlocks(content.blocks);
+  const blocks = flattenBlocks(content.blocks);
 
-	if (channel === "instagram") {
-		return content.instagram_text_overwrite === true
-			? asText(content.instagram_caption)
-			: blocks.text;
-	}
+  if (channel === "instagram") {
+    return content.instagram_text_overwrite === true
+      ? asText(content.instagram_caption)
+      : blocks.text;
+  }
 
-	return content.telegram_text_overwrite === true
-		? asText(content.telegram_text)
-		: blocks.text;
+  return content.telegram_text_overwrite === true
+    ? asText(content.telegram_text)
+    : blocks.text;
 };
 
 /**
@@ -268,31 +268,31 @@ const channelText = (channel, content) => {
  * to look the file up again.
  */
 const channelMedia = (channel, content) => {
-	if (channel === "instagram") {
-		return content.instagram_images_overwrite === true
-			? asFiles(content.instagram_images)
-			: blockFiles(content.blocks);
-	}
+  if (channel === "instagram") {
+    return content.instagram_images_overwrite === true
+      ? asFiles(content.instagram_images)
+      : blockFiles(content.blocks);
+  }
 
-	return content.telegram_images_overwrite === true
-		? asFiles(content.telegram_images)
-		: blockFiles(content.blocks);
+  return content.telegram_images_overwrite === true
+    ? asFiles(content.telegram_images)
+    : blockFiles(content.blocks);
 };
 
 /**
  * A files field value as a plain list of file objects
  */
 const asFiles = (value) =>
-	Array.isArray(value) === true ? value.filter((file) => file) : [];
+  Array.isArray(value) === true ? value.filter((file) => file) : [];
 
 /**
  * The download filename from a `Content-Disposition` header, with a
  * fallback in case the header is missing
  */
 const filename = (header) => {
-	const match = String(header ?? "").match(/filename="?([^";]+)"?/i);
+  const match = String(header ?? "").match(/filename="?([^";]+)"?/i);
 
-	return match ? match[1] : "media.zip";
+  return match ? match[1] : "media.zip";
 };
 
 /**
@@ -302,30 +302,30 @@ const filename = (header) => {
  * `ref="text"` element
  */
 const clamp = {
-	data() {
-		return {
-			expanded: false,
-			isTruncated: false
-		};
-	},
-	watch: {
-		text() {
-			this.expanded = false;
-			this.$nextTick(this.measure);
-		}
-	},
-	mounted() {
-		this.$nextTick(this.measure);
-	},
-	methods: {
-		measure() {
-			const element = this.$refs.text;
+  data() {
+    return {
+      expanded: false,
+      isTruncated: false
+    };
+  },
+  watch: {
+    text() {
+      this.expanded = false;
+      this.$nextTick(this.measure);
+    }
+  },
+  mounted() {
+    this.$nextTick(this.measure);
+  },
+  methods: {
+    measure() {
+      const element = this.$refs.text;
 
-			this.isTruncated =
-				element !== undefined &&
-				element.scrollHeight > element.clientHeight + 1;
-		}
-	}
+      this.isTruncated =
+        element !== undefined &&
+        element.scrollHeight > element.clientHeight + 1;
+    }
+  }
 };
 
 /**
@@ -333,26 +333,26 @@ const clamp = {
  * server from the saved content
  */
 const newsletterPreviewDialog = {
-	props: {
-		html: {
-			type: String,
-			default: ""
-		},
-		size: {
-			type: String,
-			default: "large"
-		},
-		title: {
-			type: String,
-			default: "Newsletter-Vorschau"
-		},
-		visible: {
-			type: Boolean,
-			default: true
-		}
-	},
-	emits: ["cancel"],
-	template: `
+  props: {
+    html: {
+      type: String,
+      default: ""
+    },
+    size: {
+      type: String,
+      default: "large"
+    },
+    title: {
+      type: String,
+      default: "Newsletter-Vorschau"
+    },
+    visible: {
+      type: Boolean,
+      default: true
+    }
+  },
+  emits: ["cancel"],
+  template: `
 		<k-dialog
 			:visible="visible"
 			:size="size"
@@ -379,40 +379,40 @@ const newsletterPreviewDialog = {
  * accident.
  */
 const newsletterListsDialog = {
-	props: {
-		lists: {
-			type: Array,
-			default: () => []
-		},
-		size: {
-			type: String,
-			default: "medium"
-		},
-		title: {
-			type: String,
-			default: "An welche Listen?"
-		},
-		visible: {
-			type: Boolean,
-			default: true
-		}
-	},
-	emits: ["cancel", "submit"],
-	data() {
-		return {
-			selected: []
-		};
-	},
-	computed: {
-		options() {
-			return this.lists.map((list) => ({
-				value: list.id,
-				text: list.name,
-				info: this.info(list)
-			}));
-		}
-	},
-	template: `
+  props: {
+    lists: {
+      type: Array,
+      default: () => []
+    },
+    size: {
+      type: String,
+      default: "medium"
+    },
+    title: {
+      type: String,
+      default: "An welche Listen?"
+    },
+    visible: {
+      type: Boolean,
+      default: true
+    }
+  },
+  emits: ["cancel", "submit"],
+  data() {
+    return {
+      selected: []
+    };
+  },
+  computed: {
+    options() {
+      return this.lists.map((list) => ({
+        value: list.id,
+        text: list.name,
+        info: this.info(list)
+      }));
+    }
+  },
+  template: `
 		<k-dialog
 			:visible="visible"
 			:size="size"
@@ -428,64 +428,64 @@ const newsletterListsDialog = {
 			/>
 		</k-dialog>
 	`,
-	methods: {
-		info(list) {
-			const count =
-				typeof list.subscribers === "number" ? list.subscribers : 0;
+  methods: {
+    info(list) {
+      const count =
+        typeof list.subscribers === "number" ? list.subscribers : 0;
 
-			const people =
-				count === 1 ? "1 Abonnent" : `${count} Abonnenten`;
+      const people =
+        count === 1 ? "1 Abonnent" : `${count} Abonnenten`;
 
-			return list.description ? `${people} · ${list.description}` : people;
-		}
-	}
+      return list.description ? `${people} · ${list.description}` : people;
+    }
+  }
 };
 
 panel.plugin("garzelice/social", {
-	fields: {
-		/**
-		 * The posts table field; only the PHP side differs from the
-		 * pagelist field (built-in web status flag dropped, workflow
-		 * chip first), the Vue component stays the same
-		 */
-		"posts-list": {
-			extends: "k-pagelist-field"
-		},
-		"social-overwrite": {
-			extends: "k-toggle-field",
-			props: {
-				copy: {
-					type: [Object, Array],
-					default: () => ({})
-				},
-				source: {
-					type: String,
-					default: "blocks"
-				}
-			},
-			watch: {
-				value(active, previous) {
-					if (active !== true || previous === true) {
-						return;
-					}
+  fields: {
+    /**
+     * The posts table field; only the PHP side differs from the
+     * pagelist field (built-in web status flag dropped, workflow
+     * chip first), the Vue component stays the same
+     */
+    "posts-list": {
+      extends: "k-pagelist-field"
+    },
+    "social-overwrite": {
+      extends: "k-toggle-field",
+      props: {
+        copy: {
+          type: [Object, Array],
+          default: () => ({})
+        },
+        source: {
+          type: String,
+          default: "blocks"
+        }
+      },
+      watch: {
+        value(active, previous) {
+          if (active !== true || previous === true) {
+            return;
+          }
 
-					const changes = this.$panel.content.versions().changes;
-					const { text, files } = flattenBlocks(changes[this.source]);
-					const source = { text, images: files };
+          const changes = this.$panel.content.versions().changes;
+          const { text, files } = flattenBlocks(changes[this.source]);
+          const source = { text, images: files };
 
-					// Vue 3 tracks new properties on reactive objects,
-					// so a plain assignment is enough
-					for (const part in this.copy) {
-						if (part in source) {
-							changes[this.copy[part]] = source[part];
-						}
-					}
-				}
-			}
-		},
+          // Vue 3 tracks new properties on reactive objects,
+          // so a plain assignment is enough
+          for (const part in this.copy) {
+            if (part in source) {
+              changes[this.copy[part]] = source[part];
+            }
+          }
+        }
+      }
+    },
 
-		"instagram-preview": {
-			template: `
+    "instagram-preview": {
+      template: `
 				<k-field :input="false" :label="label" class="k-instagram-preview">
 					<article class="k-instagram-post">
 						<header class="k-instagram-post-header">
@@ -579,83 +579,83 @@ panel.plugin("garzelice/social", {
 					</article>
 				</k-field>
 			`,
-			mixins: [clamp],
-			props: {
-				account: {
-					type: Object,
-					default: () => ({})
-				},
-				label: String
-			},
-			data() {
-				return {
-					current: 0
-				};
-			},
-			computed: {
-				/**
-				 * The live content of the post: the changes version
-				 * includes unsaved edits, so the preview shows exactly
-				 * what a click on publish would send out
-				 */
-				content() {
-					return this.$panel.content.versions()?.changes ?? {};
-				},
-				text() {
-					return this.source.text;
-				},
-				initials() {
-					return String(this.profile.handle ?? "")
-						.slice(0, 2)
-						.toUpperCase();
-				},
-				isCarousel() {
-					return this.slides.length > 1;
-				},
-				profile() {
-					return {
-						...account,
-						...this.account
-					};
-				},
-				slides() {
-					return this.source.images;
-				},
-				source() {
-					const blocks = flattenBlocks(this.content.blocks);
+      mixins: [clamp],
+      props: {
+        account: {
+          type: Object,
+          default: () => ({})
+        },
+        label: String
+      },
+      data() {
+        return {
+          current: 0
+        };
+      },
+      computed: {
+        /**
+         * The live content of the post: the changes version
+         * includes unsaved edits, so the preview shows exactly
+         * what a click on publish would send out
+         */
+        content() {
+          return this.$panel.content.versions()?.changes ?? {};
+        },
+        text() {
+          return this.source.text;
+        },
+        initials() {
+          return String(this.profile.handle ?? "")
+            .slice(0, 2)
+            .toUpperCase();
+        },
+        isCarousel() {
+          return this.slides.length > 1;
+        },
+        profile() {
+          return {
+            ...account,
+            ...this.account
+          };
+        },
+        slides() {
+          return this.source.images;
+        },
+        source() {
+          const blocks = flattenBlocks(this.content.blocks);
 
-					return {
-						text:
-							this.content.instagram_text_overwrite === true
-								? asText(this.content.instagram_caption)
-								: blocks.text,
-						images:
-							this.content.instagram_images_overwrite === true
-								? normalizeImages(this.content.instagram_images)
-								: blocks.images
-					};
-				}
-			},
-			watch: {
-				slides() {
-					this.current = 0;
-					this.$nextTick(this.measure);
-				}
-			},
-			methods: {
-				goTo(index) {
-					const total = this.slides.length;
+          return {
+            text:
+              this.content.instagram_text_overwrite === true
+                ? asText(this.content.instagram_caption)
+                : blocks.text,
+            images:
+              this.content.instagram_images_overwrite === true
+                ? normalizeImages(this.content.instagram_images)
+                : blocks.images
+          };
+        }
+      },
+      watch: {
+        slides() {
+          this.current = 0;
+          this.$nextTick(this.measure);
+        }
+      },
+      methods: {
+        goTo(index) {
+          const total = this.slides.length;
 
-					if (total === 0) {
-						return;
-					}
+          if (total === 0) {
+            return;
+          }
 
-					this.current = (index + total) % total;
-				}
-			}
-		},
-		"telegram-preview": {
-			template: `
+          this.current = (index + total) % total;
+        }
+      }
+    },
+    "telegram-preview": {
+      template: `
 				<k-field :input="false" :label="label" class="k-telegram-preview">
 					<article class="k-telegram-chat">
 						<header class="k-telegram-chat-header">
@@ -729,207 +729,211 @@ panel.plugin("garzelice/social", {
 					</article>
 				</k-field>
 			`,
-			mixins: [clamp],
-			props: {
-				channel: {
-					type: Object,
-					default: () => ({})
-				},
-				label: String
-			},
-			data() {
-				return {
-					time: ""
-				};
-			},
-			computed: {
-				/**
-				 * The live content of the post: the changes version
-				 * includes unsaved edits, so the preview shows exactly
-				 * what a click on publish would send out
-				 */
-				content() {
-					return this.$panel.content.versions()?.changes ?? {};
-				},
-				text() {
-					return this.source.text;
-				},
-				initials() {
-					return String(this.profile.name ?? "")
-						.slice(0, 2)
-						.toUpperCase();
-				},
-				labels() {
-					return labels;
-				},
-				layout() {
-					return ["one", "two", "three", "grid"][
-						Math.min(this.slides.length, 4) - 1
-					] ?? "one";
-				},
-				media() {
-					const count = this.slides.length;
-					const shown = Math.min(count, 4);
+      mixins: [clamp],
+      props: {
+        channel: {
+          type: Object,
+          default: () => ({})
+        },
+        label: String
+      },
+      data() {
+        return {
+          time: ""
+        };
+      },
+      computed: {
+        /**
+         * The live content of the post: the changes version
+         * includes unsaved edits, so the preview shows exactly
+         * what a click on publish would send out
+         */
+        content() {
+          return this.$panel.content.versions()?.changes ?? {};
+        },
+        text() {
+          return this.source.text;
+        },
+        initials() {
+          return String(this.profile.name ?? "")
+            .slice(0, 2)
+            .toUpperCase();
+        },
+        labels() {
+          return labels;
+        },
+        layout() {
+          return ["one", "two", "three", "grid"][
+            Math.min(this.slides.length, 4) - 1
+          ] ?? "one";
+        },
+        media() {
+          const count = this.slides.length;
+          const shown = Math.min(count, 4);
 
-					return this.slides.slice(0, shown).map((slide, index) => ({
-						...slide,
-						hidden:
-							index === shown - 1 && count > shown ? count - shown : 0,
-						ratio:
-							slide.ratio ||
-							(count === 1
-								? "4/3"
-								: count === 3 && index === 0
-									? "3/2"
-									: "1/1")
-					}));
-				},
-				profile() {
-					return {
-						...channel,
-						...this.channel
-					};
-				},
-				slides() {
-					return this.source.images;
-				},
-				source() {
-					const blocks = flattenBlocks(this.content.blocks);
+          return this.slides.slice(0, shown).map((slide, index) => ({
+            ...slide,
+            hidden:
+              index === shown - 1 && count > shown ? count - shown : 0,
+            ratio:
+              slide.ratio ||
+              (count === 1
+                ? "4/3"
+                : count === 3 && index === 0
+                  ? "3/2"
+                  : "1/1")
+          }));
+        },
+        profile() {
+          return {
+            ...channel,
+            ...this.channel
+          };
+        },
+        slides() {
+          return this.source.images;
+        },
+        source() {
+          const blocks = flattenBlocks(this.content.blocks);
 
-					return {
-						text:
-							this.content.telegram_text_overwrite === true
-								? asText(this.content.telegram_text)
-								: blocks.text,
-						images:
-							this.content.telegram_images_overwrite === true
-								? normalizeImages(this.content.telegram_images)
-								: blocks.images
-					};
-				}
-			},
-			watch: {
-				slides() {
-					this.$nextTick(this.measure);
-				}
-			},
-			mounted() {
-				this.time = this.clock();
-			},
-			methods: {
-				clock() {
-					return new Date().toLocaleTimeString([], {
-						hour: "2-digit",
-						minute: "2-digit"
-					});
-				}
-			}
-		}
-	},
+          return {
+            text:
+              this.content.telegram_text_overwrite === true
+                ? asText(this.content.telegram_text)
+                : blocks.text,
+            images:
+              this.content.telegram_images_overwrite === true
+                ? normalizeImages(this.content.telegram_images)
+                : blocks.images
+          };
+        }
+      },
+      watch: {
+        slides() {
+          this.$nextTick(this.measure);
+        }
+      },
+      mounted() {
+        this.time = this.clock();
+      },
+      methods: {
+        clock() {
+          return new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        }
+      }
+    }
+  },
 
-	components: {
-		/**
-		 * Table cell for the "Status" column of the posts table:
-		 * a themed tag with a status dot (see the wireframe)
-		 */
-		"k-table-chip-cell": {
-			props: ["column", "disabled", "field", "row", "value"],
-			computed: {
-				status() {
-					return (
-						workflowStatus[this.value] ?? {
-							label: this.value,
-							theme: "light"
-						}
-					);
-				}
-			},
-			template: `
+  components: {
+    /**
+     * Table cell for the "Status" column of the posts table:
+     * a themed tag with a status dot (see the wireframe)
+     */
+    "k-table-chip-cell": {
+      props: ["column", "disabled", "field", "row", "value"],
+      computed: {
+        status() {
+          return (
+            workflowStatus[this.value] ?? {
+              label: this.value,
+              theme: "light"
+            }
+          );
+        }
+      },
+      template: `
 				<k-tag :theme="status.theme" element="span" class="k-post-chip">
 					<span class="k-post-chip-dot" />
 					{{ status.label }}
 				</k-tag>
 			`
-		},
+    },
 
-		/**
-		 * Table cell for the "Zuständig" column of the posts table:
-		 * initials avatar and the name of the responsible person
-		 */
-		"k-table-user-cell": {
-			props: ["column", "disabled", "field", "row", "value"],
-			computed: {
-				/**
-				 * "Niemand" comes from `PostPage::assignee()` for
-				 * posts without a responsible person
-				 */
-				unassigned() {
-					return this.value === "Niemand";
-				},
-				initials() {
-					if (this.unassigned === true) {
-						return "–";
-					}
+    /**
+     * Table cell for the "Zuständig" column of the posts table:
+     * initials avatar and the name of the responsible person
+     */
+    "k-table-user-cell": {
+      props: ["column", "disabled", "field", "row", "value"],
+      computed: {
+        /**
+         * "Niemand" comes from `PostPage::assignee()` for
+         * posts without a responsible person
+         */
+        unassigned() {
+          return this.value === "Niemand";
+        },
+        initials() {
+          if (this.unassigned === true) {
+            return "–";
+          }
 
-					return String(this.value ?? "")
-						.split(" ")
-						.filter((part) => part !== "")
-						.slice(0, 2)
-						.map((part) => part[0].toUpperCase())
-						.join("");
-				}
-			},
-			template: `
+          return String(this.value ?? "")
+            .split(" ")
+            .filter((part) => part !== "")
+            .slice(0, 2)
+            .map((part) => part[0].toUpperCase())
+            .join("");
+        }
+      },
+      template: `
 				<span class="k-post-user" :data-empty="unassigned">
 					<span class="k-post-user-avatar">{{ initials }}</span>
 					<span class="k-post-user-name">{{ value }}</span>
 				</span>
 			`
-		},
+    },
 
-		/**
-		 * Table cell for the "Termin" column of the posts table: the
-		 * date label of the post, with a sub line when the date is
-		 * only a rough period (`dateLabel` joins the period with an
-		 * en dash, fixed dates never contain one)
-		 */
-		"k-table-date-cell": {
-			props: ["column", "disabled", "field", "row", "value"],
-			computed: {
-				isFuzzy() {
-					return String(this.value ?? "").includes("–");
-				}
-			},
-			template: `
+    /**
+     * Table cell for the "Termin" column of the posts table: the
+     * date label of the post, with a sub line when the date is
+     * only a rough period (`dateLabel` joins the period with an
+     * en dash, fixed dates never contain one)
+     *
+     * The column type is `post-date` (not `date`) on purpose:
+     * Kirby prefers `<type>-field-preview` over `<type>-cell`
+     * components, and the built-in `k-date-field-preview` would
+     * re-parse the already formatted label.
+     */
+    "k-table-post-date-cell": {
+      props: ["column", "disabled", "field", "row", "value"],
+      computed: {
+        isFuzzy() {
+          return String(this.value ?? "").includes("–");
+        }
+      },
+      template: `
 				<span class="k-post-date" :data-fuzzy="isFuzzy">
 					<span class="k-post-date-main">{{ value }}</span>
-					<span v-if="isFuzzy" class="k-post-date-sub">Zeitraum</span>
 				</span>
 			`
-		},
+    },
 
-		"k-newsletter-preview-dialog": newsletterPreviewDialog,
-		"k-newsletter-lists-dialog": newsletterListsDialog
-	},
+    "k-newsletter-preview-dialog": newsletterPreviewDialog,
+    "k-newsletter-lists-dialog": newsletterListsDialog
+  },
 
-	viewButtons: {
-		/**
-		 * Renders the newsletter email of the saved content on the server
-		 * and shows it in a dialog.
-		 */
-		"newsletter-preview": {
-			props: {
-				disabled: Boolean,
-				icon: String,
-				page: String,
-				text: String
-			},
-			data() {
-				return {
-					isLoading: false
-				};
-			},
-			template: `
+  viewButtons: {
+    /**
+     * Renders the newsletter email of the saved content on the server
+     * and shows it in a dialog.
+     */
+    "newsletter-preview": {
+      props: {
+        disabled: Boolean,
+        icon: String,
+        page: String,
+        text: String
+      },
+      data() {
+        return {
+          isLoading: false
+        };
+      },
+      template: `
 				<k-button
 					:icon="isLoading ? 'loader' : icon"
 					:text="text"
@@ -939,60 +943,60 @@ panel.plugin("garzelice/social", {
 					@click="preview"
 				/>
 			`,
-			methods: {
-				async preview() {
-					// the email is rendered on the server from the saved
-					// content, so unsaved changes would be missing from it
-					if (this.$panel.content.hasDiff() === true) {
-						this.$panel.notification.info("Bitte zuerst speichern");
-						return;
-					}
+      methods: {
+        async preview() {
+          // the email is rendered on the server from the saved
+          // content, so unsaved changes would be missing from it
+          if (this.$panel.content.hasDiff() === true) {
+            this.$panel.notification.info("Bitte zuerst speichern");
+            return;
+          }
 
-					this.isLoading = true;
+          this.isLoading = true;
 
-					try {
-						const data = await this.$panel.api.post(
-							"garzelice-social/newsletter/preview",
-							{ page: this.page }
-						);
+          try {
+            const data = await this.$panel.api.post(
+              "garzelice-social/newsletter/preview",
+              { page: this.page }
+            );
 
-						if (typeof data?.html !== "string") {
-							throw new Error("Kein HTML zurückgegeben");
-						}
+            if (typeof data?.html !== "string") {
+              throw new Error("Kein HTML zurückgegeben");
+            }
 
-						this.$panel.dialog.open({
-							component: "k-newsletter-preview-dialog",
-							props: {
-								html: data.html,
-								title: `Newsletter-Vorschau: ${data.title ?? ""}`.trim()
-							}
-						});
-					} catch (error) {
-						this.$panel.notification.error(error);
-					} finally {
-						this.isLoading = false;
-					}
-				}
-			}
-		},
+            this.$panel.dialog.open({
+              component: "k-newsletter-preview-dialog",
+              props: {
+                html: data.html,
+                title: `Newsletter-Vorschau: ${data.title ?? ""}`.trim()
+              }
+            });
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isLoading = false;
+          }
+        }
+      }
+    },
 
-		/**
-		 * Asks which lists the newsletter should go to, then sends it
-		 * there. The lists are read from listmonk on every click.
-		 */
-		newsletter: {
-			props: {
-				disabled: Boolean,
-				icon: String,
-				page: String,
-				text: String
-			},
-			data() {
-				return {
-					isSending: false
-				};
-			},
-			template: `
+    /**
+     * Asks which lists the newsletter should go to, then sends it
+     * there. The lists are read from listmonk on every click.
+     */
+    newsletter: {
+      props: {
+        disabled: Boolean,
+        icon: String,
+        page: String,
+        text: String
+      },
+      data() {
+        return {
+          isSending: false
+        };
+      },
+      template: `
 				<k-button
 					:icon="isSending ? 'loader' : icon"
 					:text="text"
@@ -1002,109 +1006,108 @@ panel.plugin("garzelice/social", {
 					@click="send"
 				/>
 			`,
-			methods: {
-				async send() {
-					// the email is rendered on the server from the saved
-					// content, so unsaved changes would be missing from it
-					if (this.$panel.content.hasDiff() === true) {
-						this.$panel.notification.info("Bitte zuerst speichern");
-						return;
-					}
+      methods: {
+        async send() {
+          // the email is rendered on the server from the saved
+          // content, so unsaved changes would be missing from it
+          if (this.$panel.content.hasDiff() === true) {
+            this.$panel.notification.info("Bitte zuerst speichern");
+            return;
+          }
 
-					this.isSending = true;
+          this.isSending = true;
 
-					try {
-						const { lists } = await this.$panel.api.post(
-							"garzelice-social/newsletter/lists",
-							{ page: this.page }
-						);
+          try {
+            const { lists } = await this.$panel.api.post(
+              "garzelice-social/newsletter/lists",
+              { page: this.page }
+            );
 
-						if (lists?.length === 0) {
-							this.$panel.notification.error(
-								"listmonk hat keine aktive Liste"
-							);
-							return;
-						}
+            if (lists?.length === 0) {
+              this.$panel.notification.error(
+                "listmonk hat keine aktive Liste"
+              );
+              return;
+            }
 
-						this.$panel.dialog.open({
-							component: "k-newsletter-lists-dialog",
-							props: {
-								lists
-							},
-							on: {
-								// the dialog stays open until the campaign
-								// went out, so a failed send can be tried
-								// again without picking the lists again
-								submit: (selected) => this.confirm(selected)
-							}
-						});
-					} catch (error) {
-						this.$panel.notification.error(error);
-					} finally {
-						this.isSending = false;
-					}
-				},
+            this.$panel.dialog.open({
+              component: "k-newsletter-lists-dialog",
+              props: {
+                lists
+              },
+              on: {
+                // the dialog stays open until the campaign
+                // went out, so a failed send can be tried
+                // again without picking the lists again
+                submit: (selected) => this.confirm(selected)
+              }
+            });
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isSending = false;
+          }
+        },
 
-				async confirm(selected) {
-					if (selected?.length === 0) {
-						this.$panel.notification.info(
-							"Bitte mindestens eine Liste auswählen"
-						);
-						return;
-					}
+        async confirm(selected) {
+          if (selected?.length === 0) {
+            this.$panel.notification.info(
+              "Bitte mindestens eine Liste auswählen"
+            );
+            return;
+          }
 
-					this.isSending = true;
+          this.isSending = true;
 
-					try {
-						const data = await this.$panel.api.post(
-							"garzelice-social/newsletter",
-							{ page: this.page, lists: selected }
-						);
+          try {
+            const data = await this.$panel.api.post(
+              "garzelice-social/newsletter",
+              { page: this.page, lists: selected }
+            );
 
-						this.$panel.dialog.close();
+            this.$panel.dialog.close();
 
-						if (data?.url) {
-							window.open(data.url, "_blank", "noopener");
-							this.$panel.notification.success(
-								`Newsletter an ${data.lists.length} ${
-									data.lists.length === 1
-										? "Liste"
-										: "Listen"
-								} gesendet`
-							);
-						} else {
-							this.$panel.notification.error(
-								"listmonk hat keine Kampagne zurückgegeben"
-							);
-						}
-					} catch (error) {
-						this.$panel.notification.error(error);
-					} finally {
-						this.isSending = false;
-					}
-				}
-			}
-		},
+            if (data?.url) {
+              window.open(data.url, "_blank", "noopener");
+              this.$panel.notification.success(
+                `Newsletter an ${data.lists.length} ${data.lists.length === 1
+                  ? "Liste"
+                  : "Listen"
+                } gesendet`
+              );
+            } else {
+              this.$panel.notification.error(
+                "listmonk hat keine Kampagne zurückgegeben"
+              );
+            }
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isSending = false;
+          }
+        }
+      }
+    },
 
-		/**
-		 * Sends the rendered newsletter to the email address of the user who
-		 * is logged in. listmonk only tests existing campaigns, so a draft
-		 * is created for the moment and removed again. Checks the email
-		 * in a real inbox before the campaign goes out.
-		 */
-		"newsletter-test": {
-			props: {
-				disabled: Boolean,
-				icon: String,
-				page: String,
-				text: String
-			},
-			data() {
-				return {
-					isSending: false
-				};
-			},
-			template: `
+    /**
+     * Sends the rendered newsletter to the email address of the user who
+     * is logged in. listmonk only tests existing campaigns, so a draft
+     * is created for the moment and removed again. Checks the email
+     * in a real inbox before the campaign goes out.
+     */
+    "newsletter-test": {
+      props: {
+        disabled: Boolean,
+        icon: String,
+        page: String,
+        text: String
+      },
+      data() {
+        return {
+          isSending: false
+        };
+      },
+      template: `
 				<k-button
 					:icon="isSending ? 'loader' : icon"
 					:text="text"
@@ -1114,62 +1117,62 @@ panel.plugin("garzelice/social", {
 					@click="send"
 				/>
 			`,
-			methods: {
-				async send() {
-					// the email is rendered on the server from the saved
-					// content, so unsaved changes would be missing from it
-					if (this.$panel.content.hasDiff() === true) {
-						this.$panel.notification.info("Bitte zuerst speichern");
-						return;
-					}
+      methods: {
+        async send() {
+          // the email is rendered on the server from the saved
+          // content, so unsaved changes would be missing from it
+          if (this.$panel.content.hasDiff() === true) {
+            this.$panel.notification.info("Bitte zuerst speichern");
+            return;
+          }
 
-					this.isSending = true;
+          this.isSending = true;
 
-					try {
-						const data = await this.$panel.api.post(
-							"garzelice-social/newsletter/test",
-							{ page: this.page }
-						);
+          try {
+            const data = await this.$panel.api.post(
+              "garzelice-social/newsletter/test",
+              { page: this.page }
+            );
 
-						if (data?.email) {
-							this.$panel.notification.success(
-								`Testmail an ${data.email} gesendet`
-							);
-						} else {
-							this.$panel.notification.error(
-								"listmonk hat die Testmail nicht angenommen"
-							);
-						}
-					} catch (error) {
-						this.$panel.notification.error(error);
-					} finally {
-						this.isSending = false;
-					}
-				}
-			}
-		},
+            if (data?.email) {
+              this.$panel.notification.success(
+                `Testmail an ${data.email} gesendet`
+              );
+            } else {
+              this.$panel.notification.error(
+                "listmonk hat die Testmail nicht angenommen"
+              );
+            }
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isSending = false;
+          }
+        }
+      }
+    },
 
-		/**
-		 * Copies the caption/message text of the current tab to the
-		 * clipboard. Reads the live content, so unsaved changes are
-		 * included – exactly what the preview shows.
-		 */
-		"copy-text": {
-			props: {
-				channel: String,
-				disabled: Boolean,
-				icon: String,
-				text: String
-			},
-			computed: {
-				content() {
-					return this.$panel.content.versions()?.changes ?? {};
-				},
-				caption() {
-					return channelText(this.channel, this.content);
-				}
-			},
-			template: `
+    /**
+     * Copies the caption/message text of the current tab to the
+     * clipboard. Reads the live content, so unsaved changes are
+     * included – exactly what the preview shows.
+     */
+    "copy-text": {
+      props: {
+        channel: String,
+        disabled: Boolean,
+        icon: String,
+        text: String
+      },
+      computed: {
+        content() {
+          return this.$panel.content.versions()?.changes ?? {};
+        },
+        caption() {
+          return channelText(this.channel, this.content);
+        }
+      },
+      template: `
 				<k-button
 					:icon="icon"
 					:text="text"
@@ -1179,57 +1182,57 @@ panel.plugin("garzelice/social", {
 					@click="copy"
 				/>
 			`,
-			methods: {
-				copy() {
-					if (this.caption === "") {
-						return;
-					}
+      methods: {
+        copy() {
+          if (this.caption === "") {
+            return;
+          }
 
-					this.$helper.clipboard.write(this.caption);
-					this.$panel.notification.success("Text kopiert");
-				}
-			}
-		},
+          this.$helper.clipboard.write(this.caption);
+          this.$panel.notification.success("Text kopiert");
+        }
+      }
+    },
 
-		/**
-		 * Downloads all media of the current tab as a single zip file,
-		 * renumbered in the order they appear in the post.
-		 */
-		"download-media": {
-			props: {
-				channel: String,
-				disabled: Boolean,
-				icon: String,
-				page: String,
-				text: String
-			},
-			data() {
-				return {
-					isDownloading: false
-				};
-			},
-			computed: {
-				content() {
-					return this.$panel.content.versions()?.changes ?? {};
-				},
-				endpoint() {
-					const base = String(this.$panel.api.endpoint ?? "/api").replace(
-						/\/+$/,
-						""
-					);
+    /**
+     * Downloads all media of the current tab as a single zip file,
+     * renumbered in the order they appear in the post.
+     */
+    "download-media": {
+      props: {
+        channel: String,
+        disabled: Boolean,
+        icon: String,
+        page: String,
+        text: String
+      },
+      data() {
+        return {
+          isDownloading: false
+        };
+      },
+      computed: {
+        content() {
+          return this.$panel.content.versions()?.changes ?? {};
+        },
+        endpoint() {
+          const base = String(this.$panel.api.endpoint ?? "/api").replace(
+            /\/+$/,
+            ""
+          );
 
-					return base + "/garzelice-social/media";
-				},
-				media() {
-					return channelMedia(this.channel, this.content);
-				},
-				uuids() {
-					return this.media
-						.map((file) => file?.uuid)
-						.filter((uuid) => typeof uuid === "string");
-				}
-			},
-			template: `
+          return base + "/garzelice-social/media";
+        },
+        media() {
+          return channelMedia(this.channel, this.content);
+        },
+        uuids() {
+          return this.media
+            .map((file) => file?.uuid)
+            .filter((uuid) => typeof uuid === "string");
+        }
+      },
+      template: `
 				<k-button
 					:icon="isDownloading ? 'loader' : icon"
 					:text="text"
@@ -1239,60 +1242,60 @@ panel.plugin("garzelice/social", {
 					@click="download"
 				/>
 			`,
-			methods: {
-				async download() {
-					if (this.isDownloading === true || this.uuids.length === 0) {
-						return;
-					}
+      methods: {
+        async download() {
+          if (this.isDownloading === true || this.uuids.length === 0) {
+            return;
+          }
 
-					this.isDownloading = true;
+          this.isDownloading = true;
 
-					try {
-						const response = await fetch(this.endpoint, {
-							method: "POST",
-							credentials: "same-origin",
-							headers: {
-								"content-type": "application/json",
-								"x-csrf": this.$panel.system.csrf,
-								"x-language": this.$panel.language.code
-							},
-							body: JSON.stringify({
-								page: this.page,
-								channel: this.channel,
-								files: this.uuids
-							})
-						});
+          try {
+            const response = await fetch(this.endpoint, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: {
+                "content-type": "application/json",
+                "x-csrf": this.$panel.system.csrf,
+                "x-language": this.$panel.language.code
+              },
+              body: JSON.stringify({
+                page: this.page,
+                channel: this.channel,
+                files: this.uuids
+              })
+            });
 
-						if (response.ok === false) {
-							const data = await response.json().catch(() => null);
+            if (response.ok === false) {
+              const data = await response.json().catch(() => null);
 
-							throw new Error(
-								data?.message ?? "Download fehlgeschlagen"
-							);
-						}
+              throw new Error(
+                data?.message ?? "Download fehlgeschlagen"
+              );
+            }
 
-						const blob = await response.blob();
-						const url = URL.createObjectURL(blob);
-						const link = document.createElement("a");
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
 
-						link.href = url;
-						link.download = filename(
-							response.headers.get("content-disposition")
-						);
+            link.href = url;
+            link.download = filename(
+              response.headers.get("content-disposition")
+            );
 
-						document.body.append(link);
-						link.click();
-						link.remove();
+            document.body.append(link);
+            link.click();
+            link.remove();
 
-						// give the browser a moment to start the download
-						window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-					} catch (error) {
-						this.$panel.notification.error(error);
-					} finally {
-						this.isDownloading = false;
-					}
-				}
-			}
-		}
-	}
+            // give the browser a moment to start the download
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isDownloading = false;
+          }
+        }
+      }
+    }
+  }
 });
