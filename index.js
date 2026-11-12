@@ -475,6 +475,59 @@ panel.plugin("garzelice/social", {
         }
       }
     },
+    /**
+     * Shown below the date settings when the post was manually
+     * sorted via drag & drop (invisible `sort_key`). The link
+     * revokes the key, so the post sorts by its date again.
+     */
+    "sort-key-reset": {
+      props: {
+        active: Boolean,
+        page: String
+      },
+      data() {
+        return {
+          done: false,
+          isResetting: false
+        };
+      },
+      template: `
+				<k-field v-if="active && done === false" :input="false" class="k-sort-key-reset">
+					<k-text size="small">
+					  <k-link :to="reset">
+							{{ isResetting ? "Wird zurückgesetzt …" : "Manuelle Sortierung zurücksetzen" }}
+						</k-link>
+					</k-text>
+				</k-field>
+			`,
+      methods: {
+        async reset() {
+          // while the form holds unsaved changes, saving later would
+          // write the old sort key back (the hidden `sort_key` field
+          // is part of the form), so the key can only be revoked on
+          // a clean form
+          if (this.$panel.content.hasDiff() === true) {
+            this.$panel.notification.info("Bitte zuerst speichern");
+            return;
+          }
+
+          this.isResetting = true;
+
+          try {
+            await this.$api.post("garzelice-social/unsort", {
+              page: this.page
+            });
+
+            this.done = true;
+            this.$panel.notification.success();
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isResetting = false;
+          }
+        }
+      }
+    },
     "social-overwrite": {
       extends: "k-toggle-field",
       props: {

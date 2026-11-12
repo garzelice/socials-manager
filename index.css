@@ -5,6 +5,7 @@
  */
 
 table:has([data-column-id="assignee"]) {
+
   .k-field-name-posts tbody tr,
   .k-field-name-posts_archive tbody tr {
     height: 4rem;
@@ -51,6 +52,20 @@ table:has([data-column-id="assignee"]) {
 
 .k-field-name-posts_archive .k-table .k-table-index-column {
   display: none;
+}
+
+/* ---- Reset link for manual sorting -------------------------------- */
+
+.k-column:has(.k-sort-key-reset) {
+  margin-top: calc(-1 * var(--spacing-4));
+
+  .k-sort-key-reset .k-field-header {
+    display: none;
+  }
+
+  .k-sort-key-reset .k-text {
+    color: var(--color-text-dimmed);
+  }
 }
 
 /* ---- Status chip ------------------------------------------------- */

@@ -153,7 +153,8 @@ Kirby::plugin('garzelice/social', [
         'posts-list' => 'Kirby\Garzelice\PostsListField',
         'social-overwrite' => 'Kirby\Garzelice\SocialOverwriteField',
         'instagram-preview' => 'Kirby\Garzelice\InstagramPreviewField',
-        'telegram-preview' => 'Kirby\Garzelice\TelegramPreviewField'
+        'telegram-preview' => 'Kirby\Garzelice\TelegramPreviewField',
+        'sort-key-reset' => 'Kirby\Garzelice\SortKeyResetField'
     ],
 
     'areas' => [
@@ -200,6 +201,39 @@ Kirby::plugin('garzelice/social', [
                         return Response::json([
                             'page'    => $page->id(),
                             'sortKey' => PostOrder::move($page, (int)$index),
+                        ]);
+                    } catch (\Kirby\Exception\PermissionException $e) {
+                        return Response::json(['message' => $e->getMessage()], 403);
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 400);
+                    }
+                },
+            ],
+
+            [
+                'pattern' => 'garzelice-social/unsort',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if (
+                        $page === null ||
+                        $page->intendedTemplate()->name() !== 'post' ||
+                        $page->parent()?->id() !== 'posts'
+                    ) {
+                        return Response::json(['message' => 'Invalid request'], 400);
+                    }
+
+                    try {
+                        // `null` removes the field from the content, so
+                        // the post sorts by its date again
+                        $page->update(['sort_key' => null]);
+
+                        return Response::json([
+                            'page'    => $page->id(),
+                            'sortKey' => null,
                         ]);
                     } catch (\Kirby\Exception\PermissionException $e) {
                         return Response::json(['message' => $e->getMessage()], 403);
