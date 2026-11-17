@@ -131,6 +131,23 @@ function garzelice_social_buttons(): array
                 'page'      => $page->id(),
             ];
         },
+
+        'telegram-send' => function (Page $page) {
+            if ($page->intendedTemplate()->name() !== 'post') {
+                return null;
+            }
+
+            if (garzelice_social_tab($page) !== 'telegram') {
+                return null;
+            }
+
+            return [
+                'component' => 'k-telegram-send-view-button',
+                'icon'      => 'plane',
+                'text'      => 'Telegram senden',
+                'page'      => $page->id(),
+            ];
+        },
     ];
 }
 
@@ -145,6 +162,21 @@ function garzelice_newsletter(Page $page): \Kirby\Garzelice\Newsletter
     return new \Kirby\Garzelice\Newsletter(
         $page,
         (array)App::instance()->option('garzelice.listmonk', [])
+    );
+}
+
+/**
+ * The Telegram group connection for the send button on the telegram
+ * tab of a post.
+ *
+ * The options come from `garzelice.telegram`, so a missing option is
+ * reported as such instead of failing somewhere in the request.
+ */
+function garzelice_telegram(Page $page): \Kirby\Garzelice\Telegram
+{
+    return new \Kirby\Garzelice\Telegram(
+        $page,
+        (array)App::instance()->option('garzelice.telegram', [])
     );
 }
 
@@ -397,6 +429,59 @@ Kirby::plugin('garzelice/social', [
 
                     try {
                         return Response::json(garzelice_newsletter($page)->test($email));
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 502);
+                    }
+                },
+            ],
+
+            [
+                'pattern' => 'garzelice-social/telegram/preview',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if ($page === null || $page->intendedTemplate()->name() !== 'post') {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    try {
+                        return Response::json(garzelice_telegram($page)->preview());
+                    } catch (\Throwable $e) {
+                        return Response::json(['message' => $e->getMessage()], 502);
+                    }
+                },
+            ],
+
+            [
+                'pattern' => 'garzelice-social/telegram/send',
+                'method'  => 'POST',
+                'action'  => function () {
+                    $kirby = App::instance();
+                    $input = $kirby->request()->body()->toArray();
+                    $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
+
+                    if ($page === null || $page->intendedTemplate()->name() !== 'post') {
+                        return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    try {
+                        $sent = garzelice_telegram($page)->send();
+
+                        // the post went out, so the published toggle
+                        // follows. A failed toggle is not worth failing
+                        // over – the post is in the group either way
+                        $published = true;
+
+                        try {
+                            $page->update(['telegram_published' => true]);
+                        } catch (\Throwable) {
+                            $published = false;
+                        }
+
+                        return Response::json($sent + ['published' => $published]);
                     } catch (\Throwable $e) {
                         return Response::json(['message' => $e->getMessage()], 502);
                     }

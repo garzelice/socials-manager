@@ -1,8 +1,9 @@
 # garzelice/social
 
 Panel buttons for the composer tab of a post (copying the text for Instagram
-and Telegram, downloading the media), and a newsletter that turns the blocks
-of a post into a [listmonk](https://listmonk.app) campaign.
+and Telegram, downloading the media), a direct send of a post to a Telegram
+group, and a newsletter that turns the blocks of a post into a
+[listmonk](https://listmonk.app) campaign.
 
 ## Newsletter
 
@@ -260,10 +261,83 @@ Worth knowing when writing one:
 - Markdown has no video, so a video block becomes a link – with the poster as
   the clickable image when there is one.
 
+## Telegram send
+
+**Telegram senden** on the `telegram` tab of a post posts it straight into a
+Telegram group through the [Bot API](https://core.telegram.org/bots/api) – no
+compiling, no intermediaries, the group sees the post as the preview shows it.
+
+A send works from the **saved content**, exactly like the newsletter buttons.
+With unsaved changes the button answers *Bitte zuerst speichern*. On success
+the post's *Telegram veröffentlicht* toggle is set, so the workflow reflects
+what already went out.
+
+### Setup
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. Add the bot to the group (as member, or as admin if the group restricts
+   posting).
+3. Post a message in the group, then read the group's id from
+   `https://api.telegram.org/bot<token>/getUpdates` – a group id is a
+   negative number (supergroups start with `-100`).
+4. Put the token in `site/config/env.php` and the id in
+   `site/config/config.php`:
+
+```php
+// site/config/config.php
+"garzelice" => [
+    "telegram" => [
+        "chatId" => "-1001234567890",   // the group, see above
+    ],
+],
+```
+
+```php
+// site/config/env.php
+"garzelice" => [
+    "telegram" => [
+        "botToken" => "...",            // from @BotFather
+    ],
+],
+```
+
+Both options are required. A missing one is reported as *Missing Telegram
+option: garzelice.telegram.\<name\>*. The button also needs a post with text
+or media – an empty post is refused before any request is made.
+
+### What goes out
+
+The text and the media are resolved the same way the preview and the copy
+button resolve them: the channel's own `telegram_text` / `telegram_images`
+fields when the overwrite toggle is on, the flattened blocks otherwise. A
+video block sends its video, an image block its image – the poster of a video
+is never sent.
+
+- **No media** → the text as a `sendMessage`.
+- **One media** → a `sendPhoto` or `sendVideo`.
+- **Several media** → a `sendMediaGroup`, up to 10 files per request; more
+  media are split into sequential groups.
+- **Text with media** → the text rides as caption on the first media when it
+  fits (Telegram allows 1024 characters per caption), otherwise it follows as
+  its own message below the media.
+
+Files are uploaded with the request itself. Telegram's upload limits apply:
+10 MB for photos, 50 MB for videos – an oversized file is refused with a
+readable error before anything is posted. Very large videos also mean a slow
+request, because the file travels through this server to the bot api.
+
+Before the actual send, the confirm dialog shows the target group (its title
+comes from a `getChat` call, which doubles as the check that the bot can see
+the group), the resolved text and the media count. Every answer of the Bot API
+is checked for its top-level `ok`; a refusal is reported with Telegram's own
+description, so a bot that was not added to the group fails loudly instead of
+silently.
+
 ## Tests
 
 ```
 php site/plugins/garzelice-social/tests/campaign.php
+php site/plugins/garzelice-social/tests/telegram.php
 ```
 
 A plain PHP script with no framework behind it (there is no test runner in this

@@ -480,6 +480,84 @@ const newsletterListsDialog = {
   }
 };
 
+/**
+ * Dialog that confirms the Telegram send: the target group, what would
+ * go out (media count, the resolved text) and how the text rides along
+ * – as caption on the first media or as its own message.
+ *
+ * Everything comes from the server's preview of the saved content, so
+ * the dialog shows what will actually be posted.
+ */
+const telegramSendDialog = {
+  props: {
+    asCaption: {
+      type: Boolean,
+      default: false
+    },
+    chat: {
+      type: Object,
+      default: () => ({})
+    },
+    media: {
+      type: Number,
+      default: 0
+    },
+    size: {
+      type: String,
+      default: "medium"
+    },
+    text: {
+      type: String,
+      default: ""
+    },
+    title: {
+      type: String,
+      default: "Telegram senden"
+    },
+    visible: {
+      type: Boolean,
+      default: true
+    }
+  },
+  emits: ["cancel", "submit"],
+  computed: {
+    group() {
+      return this.chat?.title ?? "unbekannte Gruppe";
+    },
+    how() {
+      if (this.media === 0) {
+        return "Keine Medien im Post – nur der Text wird gesendet.";
+      }
+
+      const media =
+        this.media === 1 ? "1 Medium wird" : `${this.media} Medien werden`;
+
+      const text = this.text
+        ? `, dazu der Text${this.asCaption ? " als Bildunterschrift" : " als eigene Nachricht"}`
+        : "";
+
+      return `${media}${text}.`;
+    }
+  },
+  template: `
+    <k-dialog
+      :visible="visible"
+      :size="size"
+      :title="title"
+      cancel-button="Abbrechen"
+      submit-button="Senden"
+      @cancel="$emit('cancel')"
+      @submit="$emit('submit')"
+    >
+      <p class="k-telegram-send-group">
+        An Gruppe <strong>„{{ group }}“</strong>:
+      </p>
+      <p class="k-telegram-send-info">{{ how }}</p>
+      <div v-if="text" class="k-telegram-send-text">{{ text }}</div>
+    </k-dialog>
+  `
+};
+
 panel.plugin("garzelice/social", {
   fields: {
     /**
@@ -1156,7 +1234,8 @@ panel.plugin("garzelice/social", {
     },
 
     "k-newsletter-preview-dialog": newsletterPreviewDialog,
-    "k-newsletter-lists-dialog": newsletterListsDialog
+    "k-newsletter-lists-dialog": newsletterListsDialog,
+    "k-telegram-send-dialog": telegramSendDialog
   },
 
   viewButtons: {
@@ -1544,6 +1623,107 @@ panel.plugin("garzelice/social", {
             this.$panel.notification.error(error);
           } finally {
             this.isDownloading = false;
+          }
+        }
+      }
+    },
+
+    /**
+     * Sends the saved post to the configured Telegram group. A preview
+     * dialog shows what would go out first; the send works from the
+     * saved content, so unsaved changes would be missing from it.
+     */
+    "telegram-send": {
+      props: {
+        disabled: Boolean,
+        icon: String,
+        page: String,
+        text: String
+      },
+      data() {
+        return {
+          isLoading: false
+        };
+      },
+      template: `
+				<k-button
+					:icon="isLoading ? 'loader' : icon"
+					:text="text"
+					:disabled="disabled || isLoading"
+					size="sm"
+					variant="filled"
+					@click="send"
+				/>
+			`,
+      methods: {
+        async send() {
+          // the post is sent from the saved content, so unsaved
+          // changes would be missing from it
+          if (this.$panel.content.hasDiff() === true) {
+            this.$panel.notification.info("Bitte zuerst speichern");
+            return;
+          }
+
+          this.isLoading = true;
+
+          try {
+            const preview = await this.$panel.api.post(
+              "garzelice-social/telegram/preview",
+              { page: this.page }
+            );
+
+            this.$panel.dialog.open({
+              component: "k-telegram-send-dialog",
+              props: {
+                asCaption: preview?.asCaption === true,
+                chat: preview?.chat ?? {},
+                media: preview?.media ?? 0,
+                text: preview?.text ?? ""
+              },
+              on: {
+                // the dialog stays open until the post went
+                // out, so a failed send can be tried again
+                // without opening the dialog again
+                submit: () => this.confirm()
+              }
+            });
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isLoading = false;
+          }
+        },
+
+        async confirm() {
+          this.isLoading = true;
+
+          try {
+            const data = await this.$panel.api.post(
+              "garzelice-social/telegram/send",
+              { page: this.page }
+            );
+
+            this.$panel.dialog.close();
+
+            const group = data?.chat?.title ?? "Telegram";
+
+            this.$panel.notification.success(
+              `Auf „${group}“ gesendet`
+            );
+
+            if (data?.published === false) {
+              this.$panel.notification.info(
+                "Der Post konnte nicht als Telegram veröffentlicht markiert werden"
+              );
+            }
+
+            // the published toggle changed on the server, so the
+            // view is reloaded to show it
+            this.$panel.reload?.();
+          } catch (error) {
+            this.$panel.notification.error(error);
+          } finally {
+            this.isLoading = false;
           }
         }
       }

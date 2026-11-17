@@ -669,3 +669,23 @@ table:has([data-column-id="assignee"]) {
 	height: 70vh;
 	width: 100%;
 }
+
+/* Telegram send dialog */
+.k-telegram-send-group {
+	color: var(--color-gray-600);
+	font-size: var(--text-sm);
+	margin-bottom: var(--spacing-1);
+}
+
+.k-telegram-send-info {
+	margin-bottom: var(--spacing-3);
+}
+
+.k-telegram-send-text {
+	background: var(--color-gray-100);
+	border-radius: var(--rounded-lg);
+	max-height: 40vh;
+	overflow: auto;
+	padding: var(--spacing-3);
+	white-space: pre-wrap;
+}
