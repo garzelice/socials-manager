@@ -19,9 +19,16 @@ use League\HTMLToMarkdown\HtmlConverter;
  * newsletter goes through this class: the blocks of a social media post, or
  * the blocks of any other page.
  *
- * Markdown is as far as this goes. There is no layout, no design and no
- * compiler here – the campaign template of listmonk provides all of that,
- * which is why the newsletter works on a server without Node.js.
+ * Markdown is as far as the text goes. There is no layout, no design and
+ * no compiler here – the campaign template of listmonk provides all of
+ * that, which is why the newsletter works on a server without Node.js.
+ *
+ * Images are the one exception: markdown cannot express image sizing, so
+ * every image is emitted as a raw `<img>` tag with the inline styles that
+ * keep it inside the email. listmonk renders the campaign body with
+ * goldmark in unsafe mode, which passes such html through untouched, and
+ * inline styles survive in almost every mail client, unlike a `<style>`
+ * block in the campaign template.
  *
  * The text of a block is stored as html by the writer field. That html is
  * converted, but only after every url inside it has been made absolute:
@@ -101,7 +108,35 @@ class Renderer
             }
         }
 
-        return trim(implode("\n\n", $parts)) . "\n";
+        return trim($this->images(implode("\n\n", $parts))) . "\n";
+    }
+
+    /**
+     * Replaces every markdown image that is left with a styled `<img>` tag
+     *
+     * The image, video and gallery blocks already emit raw html. Images
+     * typed inside a text or markdown block only become markdown images
+     * when the writer html is converted – those are turned into tags here,
+     * after all blocks are done. A link around an image is kept.
+     */
+    protected function images(string $markdown): string
+    {
+        // a linked image, so the link survives around the tag
+        $markdown = preg_replace_callback(
+            '/\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)/',
+            fn (array $match): string =>
+                '<a href="' . $this->esc($match[3]) . '">'
+                . $this->imgTag($match[2], $match[1])
+                . '</a>',
+            $markdown
+        ) ?? $markdown;
+
+        // every other image that still looks like markdown
+        return preg_replace_callback(
+            '/!\[([^\]]*)\]\(([^)]+)\)/',
+            fn (array $match): string => $this->imgTag($match[2], $match[1]),
+            $markdown
+        ) ?? $markdown;
     }
 
     /**
@@ -231,13 +266,13 @@ class Renderer
             return '';
         }
 
-        $markdown = '![' . $this->alt($alt) . '](' . $src . ')';
+        $tag = $this->imgTag($src, $alt);
 
         if (($href = $this->link((string)$block->link()->toUrl())) !== null) {
-            $markdown = '[' . $markdown . '](' . $href . ')';
+            $tag = '<a href="' . $this->esc($href) . '">' . $tag . '</a>';
         }
 
-        return $this->withCaption($markdown, $block);
+        return $this->withCaption($tag, $block);
     }
 
     /**
@@ -260,8 +295,9 @@ class Renderer
 
         if ($poster = $block->poster()->toFile()) {
             $image    = $this->file($poster);
-            $markdown = '[![' . $this->alt($image['alt']) . '](' . $image['src']
-                . ')](' . $url . ')';
+            $markdown = '<a href="' . $this->esc($url) . '">'
+                . $this->imgTag($image['src'], $image['alt'])
+                . '</a>';
         } else {
             $markdown = '[Video ansehen](' . $url . ')';
         }
@@ -321,8 +357,8 @@ class Renderer
         $parts = [];
 
         foreach ($block->images()->toFiles() as $file) {
-            $image  = $this->file($file);
-            $parts[] = '![' . $this->alt($image['alt']) . '](' . $image['src'] . ')';
+            $image   = $this->file($file);
+            $parts[] = $this->imgTag($image['src'], $image['alt']);
         }
 
         return implode("\n\n", $parts);
@@ -349,13 +385,22 @@ class Renderer
     }
 
     /**
-     * Escapes alt text, so that a `]` in it can never end the image
+     * A raw `<img>` tag for the email, with the styles that keep an image
+     * inside its container
+     *
+     * Markdown cannot express image sizing, so every image of the
+     * newsletter is emitted as html. listmonk renders the campaign body
+     * with goldmark in unsafe mode, which passes the tag through into the
+     * email, and the inline styles survive in almost every mail client,
+     * unlike a `<style>` block in the campaign template.
      */
-    public function alt(string $alt): string
+    public function imgTag(string $src, string $alt): string
     {
+        // just like the markdown alt text, whitespace is collapsed
         $alt = trim((string)preg_replace('/\s+/u', ' ', $alt));
 
-        return str_replace(['[', ']'], ['\\[', '\\]'], $alt);
+        return '<img src="' . $this->esc($src) . '" alt="' . $this->esc($alt) . '"'
+            . ' style="max-width:100%;height:auto;" />';
     }
 
     /**
