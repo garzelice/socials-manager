@@ -155,6 +155,28 @@ expect('the status request is a PUT', $autoSend->log[1][0], 'PUT');
 expect('with status running', $autoSend->log[1][2]['status'] ?? null, 'running');
 
 /**
+ * Outbound links carry listmonk's tracking marker, so clicks are counted.
+ */
+$tracked = $newsletter->renderer()->blocks([
+    ['type' => 'markdown', 'content' => ['text' => '[Zur Seite](https://garzelice.de/veranstaltung)']],
+    ['type' => 'markdown', 'content' => ['text' => 'Mail: [Schreiben](mailto:hi@garzelice.de)']],
+    ['type' => 'markdown', 'content' => ['text' => '<a href="https://garzelice.de/x">Raw</a>']],
+]);
+
+expect('https links get the TrackLink marker', str_contains($tracked, '](https://garzelice.de/veranstaltung@TrackLink)'), true);
+expect('raw href links get the marker too', str_contains($tracked, 'href="https://garzelice.de/x@TrackLink"'), true);
+expect('mailto links stay untracked', str_contains($tracked, '](mailto:hi@garzelice.de)'), true);
+
+$untracked = (new Kirby\Garzelice\Newsletter\Renderer(
+    $page->kirby(),
+    ['siteUrl' => 'https://garzelice.de', 'trackLinks' => false]
+))->blocks([
+    ['type' => 'markdown', 'content' => ['text' => '[Zur Seite](https://garzelice.de/veranstaltung)']],
+]);
+
+expect('trackLinks off leaves the url as it is', str_contains($untracked, '](https://garzelice.de/veranstaltung)'), true);
+
+/**
  * A test goes to one address and leaves no draft behind.
  */
 $test = new FakeNewsletter($page, $options);

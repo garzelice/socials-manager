@@ -108,7 +108,41 @@ class Renderer
             }
         }
 
-        return trim($this->images(implode("\n\n", $parts))) . "\n";
+        return trim($this->trackLinks($this->images(implode("\n\n", $parts)))) . "\n";
+    }
+
+    /**
+     * Appends listmonk's tracking marker to every outbound link
+     *
+     * A url with `@TrackLink` appended becomes a tracked redirect in the
+     * email, which is how listmonk counts clicks. The marker is appended
+     * only to http(s) urls: mailto:, tel: and fragment links would be
+     * corrupted by it, and listmonk's own rewrite would not match them
+     * anyway. listmonk runs that rewrite on the converted body, so the
+     * marker works in markdown links and raw `<a>` tags alike.
+     */
+    protected function trackLinks(string $markdown): string
+    {
+        if ($this->option('trackLinks', true) !== true) {
+            return $markdown;
+        }
+
+        $mark = static fn (string $url): string =>
+            str_ends_with($url, '@TrackLink') ? $url : $url . '@TrackLink';
+
+        // markdown links: [text](https://…)
+        $markdown = preg_replace_callback(
+            '/\]\((https?:\/\/[^)\s]+)\)/',
+            fn (array $match): string => '](' . $mark($match[1]) . ')',
+            $markdown
+        ) ?? $markdown;
+
+        // raw html links, such as the link around a linked image
+        return preg_replace_callback(
+            '/(href=")(https?:\/\/[^"]+)(")/',
+            fn (array $match): string => $match[1] . $mark($match[2]) . $match[3],
+            $markdown
+        ) ?? $markdown;
     }
 
     /**
@@ -556,6 +590,9 @@ class Renderer
             'siteUrl' => '',
             // the content field to render, if it is not called `blocks`
             'field'   => 'blocks',
+            // mark outbound links with listmonk's @TrackLink, so clicks
+            // are counted
+            'trackLinks' => true,
         ];
     }
 }

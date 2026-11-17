@@ -81,6 +81,24 @@ is listmonk's own path (`uriAdmin = "/admin"` in `handlers.go`, not
 configurable) – the same kind of fixed segment as the `/api` the requests use,
 appended to the configured `url`.
 
+### Tracking clicks and opens
+
+With the default `trackLinks: true`, every outbound `http(s)` link of the
+campaign gets listmonk's `@TrackLink` marker (`Renderer::trackLinks()`), which
+listmonk turns into a tracked redirect after the markdown conversion. The
+counts show up in the campaign's link analytics. Three things to know:
+
+- Clicks are counted **aggregated** by default. Per-subscriber click data needs
+  `privacy.individual_tracking = true` in listmonk's `config.toml`.
+- `mailto:`, `tel:` and fragment links are never marked.
+- Tracking has to be enabled on the listmonk instance: `TrackLink` returns the
+  plain url when listmonk's config has `privacy.disable_tracking = true`.
+
+Opens are tracked separately by the `{{ TrackView }}` pixel, which belongs
+once in the campaign template (for example in the footer) at
+*Campaigns -> Templates* in the listmonk UI – a one-time change there, not
+something the renderer sends along.
+
 ### Markdown in the content
 
 The text of a block is stored as HTML by the writer field. That HTML is
@@ -169,6 +187,9 @@ else can stay in `config.php`.
   Optional, default `false`: the campaign is only created as a draft and
   opened in listmonk, where it is reviewed and sent. With `true` it goes
   out as soon as the dialog is confirmed.
+- **trackLinks** – whether links in the newsletter get listmonk's
+  `@TrackLink` marker, so listmonk counts clicks on them. Optional,
+  default `true`.
 
 All three of `url`, `token` and `fromEmail` are required. A missing one is
 reported as *Missing listmonk option: garzelice.listmonk.\<name\>* instead of
