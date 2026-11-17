@@ -461,8 +461,9 @@ const newsletterListsDialog = {
 			@submit="$emit('submit', selected)"
 		>
 			<k-checkboxes-input
-				v-model="selected"
 				:options="options"
+				:value="selected"
+				@input="selected = $event"
 			/>
 		</k-dialog>
 	`,
