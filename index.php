@@ -26,9 +26,9 @@ function garzelice_social_tab(Page $page): string
         return $tab;
     }
 
-    $first = $blueprint->tab();
-
-    return is_array($first) === true ? (string)($first['name'] ?? '') : '';
+    // Kirby 5 returned the first tab as an array, Kirby 6 as
+    // `Kirby\Blueprint\Tab` object with a `name()` method
+    return $blueprint->tab()?->name() ?? '';
 }
 
 /**
