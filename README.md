@@ -23,7 +23,9 @@ On the `composer` tab of a post:
 - **Testmail senden** sends the newsletter to the address of the user who is
   logged in, so it can be checked in a real inbox
 - **Newsletter senden** asks which lists the newsletter should go to, then
-  creates the campaign and sends it out
+  creates the campaign and opens it in listmonk. Whether it also starts the
+  delivery right away is decided by the `send` option below – by default it
+  stays a draft and is sent from listmonk.
 
 All three need the content to be saved first, the server always works with the
 stored version of the post.
@@ -66,13 +68,14 @@ to the given address alone.
 
 ### Sending campaigns
 
-**Newsletter senden** sends immediately, in two steps: `POST /api/campaigns`
-creates the campaign with the rendered markdown and the ticked lists, then
-`PUT /api/campaigns/{id}/status` with `{"status": "running"}` queues the
-delivery.
+**Newsletter senden** always creates the campaign: `POST /api/campaigns` with
+the rendered markdown and the ticked lists. Whether it is also sent right away
+depends on the `send` option – with `send: true`, a second request,
+`PUT /api/campaigns/{id}/status` with `{"status": "running"}`, queues the
+delivery. By default the campaign stays a draft, and it is reviewed and sent
+in listmonk.
 
-listmonk sends asynchronously, so a running campaign is all the API reports.
-The button opens the editor of the new campaign at
+Either way, the button opens the editor of the new campaign at
 `{url}/admin/campaigns/{id}`, where the actual delivery can be watched. `/admin`
 is listmonk's own path (`uriAdmin = "/admin"` in `handlers.go`, not
 configurable) – the same kind of fixed segment as the `/api` the requests use,
@@ -146,6 +149,7 @@ The listmonk connection lives under `garzelice.listmonk`:
     "fromEmail" => "newsletter@garzelice.de",
     "fromName"  => "Garzelice",
     "siteUrl"   => "https://garzelice.de",
+    "send"      => false,
 ],
 ```
 
@@ -161,6 +165,10 @@ else can stay in `config.php`.
 - **fromEmail** – the `From` address of the campaign
 - **fromName** – the name in front of that address. Optional; it is quoted
   automatically if it contains a comma or quotes
+- **send** – whether **Newsletter senden** starts the delivery right away.
+  Optional, default `false`: the campaign is only created as a draft and
+  opened in listmonk, where it is reviewed and sent. With `true` it goes
+  out as soon as the dialog is confirmed.
 
 All three of `url`, `token` and `fromEmail` are required. A missing one is
 reported as *Missing listmonk option: garzelice.listmonk.\<name\>* instead of
@@ -192,7 +200,8 @@ $newsletter->lists();          // every active list, for a checkbox dialog
 $newsletter->markdown();       // the markdown of the page
 $newsletter->preview();        // rendered by listmonk, as html
 $newsletter->test($email);     // one campaign test, draft cleaned up
-$newsletter->send([7, 9]);     // campaign on those lists, sent immediately
+$newsletter->send([7, 9]);     // campaign on those lists; sends right away
+                               // only with the `send` option, else a draft
 ```
 
 The blocks of a page are taken from the `blocks` field, or – for pages that
@@ -223,7 +232,9 @@ Worth knowing when writing one:
 
 - `$this->html()` converts writer HTML to markdown, after making every url
   absolute. Use it for any field the writer field stores.
-- `$this->alt()` escapes `]` so it cannot end an image early.
+- `$this->imgTag()` emits a raw `<img>` tag with inline styles, so an image
+  can never overflow the email – listmonk renders markdown with goldmark in
+  unsafe mode, which passes the tag through into the email.
 - `$this->withCaption()` appends the caption of an image or video block.
 - Markdown has no video, so a video block becomes a link – with the poster as
   the clickable image when there is one.

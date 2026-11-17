@@ -66,23 +66,29 @@ class Newsletter
     }
 
     /**
-     * Renders the campaign and sends it out to the given lists.
+     * Renders the campaign for the given lists.
      *
-     * listmonk sends asynchronously, so a running campaign is all this can
-     * report – the delivery itself happens in the background, and only the
-     * campaign page tells whether every address got it.
+     * When the `send` option is on, the delivery is started right away with
+     * a `running` status – listmonk sends asynchronously, so a running
+     * campaign is all this can report. By default the campaign stays a
+     * draft, and it is reviewed and sent in listmonk.
      */
     public function send(array $listIds): array
     {
         $campaign = $this->createCampaign($listIds);
         $id       = (int)$campaign['id'];
 
-        $this->request('PUT', '/api/campaigns/' . $id . '/status', [
-            'status' => 'running',
-        ]);
+        $send = $this->option('send', false) === true;
+
+        if ($send === true) {
+            $this->request('PUT', '/api/campaigns/' . $id . '/status', [
+                'status' => 'running',
+            ]);
+        }
 
         return [
             'id'      => $id,
+            'sent'    => $send,
             'url'     => $this->campaignUrl($id),
             'title'   => $this->title(),
             'subject' => $this->title(),

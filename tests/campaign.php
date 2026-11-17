@@ -113,21 +113,22 @@ expect('campaign link trims a trailing slash',
 );
 
 /**
- * Creating and sending: one campaign with the chosen lists, then started.
+ * Creating and sending: one campaign with the chosen lists. The delivery
+ * only starts when the `send` option is on – by default the campaign
+ * stays a draft in listmonk.
  */
 $send = $newsletter->send([7, 9]);
 
 expect('send reports the campaign id', $send['id'], 42);
 expect('send reports the lists', $send['lists'], [7, 9]);
+expect('send reports a draft by default', $send['sent'] ?? null, false);
 expect('send opens the editor', $send['url'], 'https://newsletter.garzelice.de/admin/campaigns/42');
 
-expect('send makes two requests', array_column($newsletter->log, 1), [
+expect('send makes one request by default', array_column($newsletter->log, 1), [
     '/api/campaigns',
-    '/api/campaigns/42/status',
 ]);
 
 $create = $newsletter->log[0];
-$status = $newsletter->log[1];
 
 expect('campaign is created by POST', $create[0], 'POST');
 expect('content type is markdown', $create[2]['content_type'] ?? null, 'markdown');
@@ -137,10 +138,21 @@ expect('the chosen lists', $create[2]['lists'] ?? null, [7, 9]);
 expect('the sender', $create[2]['from_email'] ?? null, 'Garzelice <newsletter@garzelice.de>');
 expect('the subject is the post title', $create[2]['subject'] ?? null, $newsletter->title());
 expect('the body is markdown, not html', str_contains($create[2]['body'] ?? '', '<mjml') ? 'mjml' : 'markdown', 'markdown');
-expect('images are absolute in the body', str_contains($create[2]['body'] ?? '', '](https://garzelice.de/media/') , true);
+expect('images are absolute and capped in the body', str_contains($create[2]['body'] ?? '', '<img src="https://garzelice.de/media/') && str_contains($create[2]['body'] ?? '', 'style="max-width:100%;height:auto;"'), true);
 
-expect('campaign is started by PUT', $status[0], 'PUT');
-expect('with status running', $status[2]['status'] ?? null, 'running');
+/**
+ * With the `send` option on, the campaign is started right away.
+ */
+$autoSend = new FakeNewsletter($page, $options + ['send' => true]);
+$running  = $autoSend->send([7, 9]);
+
+expect('send reports the delivery as started', $running['sent'] ?? null, true);
+expect('send starts the campaign with a status PUT', array_column($autoSend->log, 1), [
+    '/api/campaigns',
+    '/api/campaigns/42/status',
+]);
+expect('the status request is a PUT', $autoSend->log[1][0], 'PUT');
+expect('with status running', $autoSend->log[1][2]['status'] ?? null, 'running');
 
 /**
  * A test goes to one address and leaves no draft behind.

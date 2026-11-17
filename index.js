@@ -422,6 +422,10 @@ const newsletterListsDialog = {
       type: String,
       default: "medium"
     },
+    submitButton: {
+      type: String,
+      default: "Senden"
+    },
     title: {
       type: String,
       default: "An welche Listen?"
@@ -452,7 +456,7 @@ const newsletterListsDialog = {
 			:size="size"
 			:title="title"
 			cancel-button="Abbrechen"
-			submit-button="Senden"
+			:submit-button="submitButton"
 			@cancel="$emit('cancel')"
 			@submit="$emit('submit', selected)"
 		>
@@ -1219,8 +1223,10 @@ panel.plugin("garzelice/social", {
     },
 
     /**
-     * Asks which lists the newsletter should go to, then sends it
-     * there. The lists are read from listmonk on every click.
+     * Asks which lists the newsletter should go to, then creates the
+     * campaign. The lists are read from listmonk on every click; whether
+     * the delivery starts right away is decided by the `send` option,
+     * so the dialog is labelled accordingly.
      */
     newsletter: {
       props: {
@@ -1256,7 +1262,7 @@ panel.plugin("garzelice/social", {
           this.isSending = true;
 
           try {
-            const { lists } = await this.$panel.api.post(
+            const { lists, send } = await this.$panel.api.post(
               "garzelice-social/newsletter/lists",
               { page: this.page }
             );
@@ -1271,7 +1277,8 @@ panel.plugin("garzelice/social", {
             this.$panel.dialog.open({
               component: "k-newsletter-lists-dialog",
               props: {
-                lists
+                lists,
+                submitButton: send === true ? "Senden" : "Erstellen"
               },
               on: {
                 // the dialog stays open until the campaign
@@ -1307,11 +1314,14 @@ panel.plugin("garzelice/social", {
 
             if (data?.url) {
               window.open(data.url, "_blank", "noopener");
+
               this.$panel.notification.success(
-                `Newsletter an ${data.lists.length} ${data.lists.length === 1
-                  ? "Liste"
-                  : "Listen"
-                } gesendet`
+                data.sent === true
+                  ? `Newsletter an ${data.lists.length} ${data.lists.length === 1
+                    ? "Liste"
+                    : "Listen"
+                  } gesendet`
+                  : "Entwurf in listmonk erstellt"
               );
             } else {
               this.$panel.notification.error(

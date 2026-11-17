@@ -336,6 +336,9 @@ Kirby::plugin('garzelice/social', [
                     try {
                         return Response::json([
                             'lists' => garzelice_newsletter($page)->lists(),
+                            // whether the send button starts the delivery
+                            // right away, so the dialog can be labelled
+                            'send'  => garzelice_newsletter($page)->option('send', false) === true,
                         ]);
                     } catch (\Throwable $e) {
                         return Response::json(['message' => $e->getMessage()], 502);
