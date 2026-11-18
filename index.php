@@ -32,6 +32,35 @@ function garzelice_social_tab(Page $page): string
 }
 
 /**
+ * The config of the "copy the caption/message text" action. Shared by
+ * the standalone button on the instagram tab and the menu of the
+ * telegram button, so the label exists only once.
+ */
+function garzelice_social_copy_action(string $channel): array
+{
+    return [
+        'icon'    => 'copy',
+        'text'    => $channel === 'instagram'
+            ? 'Caption kopieren'
+            : 'Text kopieren',
+        'channel' => $channel,
+    ];
+}
+
+/**
+ * The config of the "download the media" action, shared the same way
+ */
+function garzelice_social_download_action(Page $page, string $channel): array
+{
+    return [
+        'icon'    => 'download',
+        'text'    => 'Medien laden',
+        'channel' => $channel,
+        'page'    => $page->id(),
+    ];
+}
+
+/**
  * View buttons for the social media post: different ones per tab.
  *
  * A button definition may return `null` to not render a button at all, which
@@ -98,17 +127,13 @@ function garzelice_social_buttons(): array
 
             $channel = garzelice_social_tab($page);
 
-            if (in_array($channel, ['instagram', 'telegram'], true) === false) {
+            if ($channel !== 'instagram') {
                 return null;
             }
 
             return [
                 'component' => 'k-copy-text-view-button',
-                'icon'      => 'copy',
-                'text'      => $channel === 'instagram'
-                    ? 'Caption kopieren'
-                    : 'Text kopieren',
-                'channel'   => $channel,
+                ...garzelice_social_copy_action($channel),
             ];
         },
 
@@ -119,16 +144,13 @@ function garzelice_social_buttons(): array
 
             $channel = garzelice_social_tab($page);
 
-            if (in_array($channel, ['instagram', 'telegram'], true) === false) {
+            if ($channel !== 'instagram') {
                 return null;
             }
 
             return [
                 'component' => 'k-download-media-view-button',
-                'icon'      => 'download',
-                'text'      => 'Medien laden',
-                'channel'   => $channel,
-                'page'      => $page->id(),
+                ...garzelice_social_download_action($page, $channel),
             ];
         },
 
@@ -146,6 +168,9 @@ function garzelice_social_buttons(): array
                 'icon'      => 'plane',
                 'text'      => 'Telegram senden',
                 'page'      => $page->id(),
+                'channel'   => 'telegram',
+                'copy'      => garzelice_social_copy_action('telegram'),
+                'download'  => garzelice_social_download_action($page, 'telegram'),
             ];
         },
     ];
@@ -283,9 +308,14 @@ Kirby::plugin('garzelice/social', [
                     $input = $kirby->request()->body()->toArray();
                     $page  = $kirby->page(trim((string)($input['page'] ?? ''), '/'));
                     $files = $input['files'] ?? [];
+                    $channel = (string)($input['channel'] ?? '');
 
                     if ($page === null || $page->intendedTemplate()->name() !== 'post') {
                         return Response::json(['message' => 'Invalid page'], 400);
+                    }
+
+                    if (in_array($channel, ['instagram', 'telegram'], true) === false) {
+                        return Response::json(['message' => 'Invalid channel'], 400);
                     }
 
                     if (is_array($files) === false || count($files) === 0) {
@@ -304,7 +334,7 @@ Kirby::plugin('garzelice/social', [
 
                         $file = $kirby->file(trim($uuid));
 
-                        if ($file === null || $file->parent() !== $page) {
+                        if ($file === null || $file->parent()?->id() !== $page->id()) {
                             continue;
                         }
 
@@ -318,7 +348,7 @@ Kirby::plugin('garzelice/social', [
                     $zip = new \Kirby\Garzelice\MediaZip(
                         $page,
                         $media,
-                        channel: (string)($input['channel'] ?? '')
+                        channel: $channel
                     );
 
                     try {

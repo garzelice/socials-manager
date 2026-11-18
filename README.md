@@ -1,9 +1,19 @@
 # garzelice/social
 
-Panel buttons for the composer tab of a post (copying the text for Instagram
-and Telegram, downloading the media), a direct send of a post to a Telegram
-group, and a newsletter that turns the blocks of a post into a
+Panel buttons for the social media tabs of a post (copying the text for
+Instagram and Telegram, downloading the media), a direct send of a post to a
+Telegram group, and a newsletter that turns the blocks of a post into a
 [listmonk](https://listmonk.app) campaign.
+
+## Instagram and Telegram
+
+On the `instagram` tab, **Caption kopieren** and **Medien laden** sit next to
+each other: copy the text, download the media (renumbered `01.jpg`, `02.mp4`,
+… in the order they appear in the post). On the `telegram` tab both actions
+live in the menu of **Telegram senden**, so sending stays the tab's single
+primary action. The text and media are resolved the same way the previews do,
+from the live content – unsaved changes included. The zip itself is built on
+the server from the original files.
 
 ## Newsletter
 

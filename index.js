@@ -320,6 +320,115 @@ const channelMedia = (channel, content) => {
 };
 
 /**
+ * The live content of the post: the changes version includes unsaved
+ * edits, so the previews and actions show exactly what a click on
+ * publish would send out
+ */
+const liveContent = {
+  computed: {
+    content() {
+      return this.$panel.content.versions()?.changes ?? {};
+    }
+  }
+};
+
+/**
+ * The caption/message text of the current channel plus copying it to
+ * the clipboard. The channel comes from the `channel` prop.
+ */
+const channelCaption = {
+  mixins: [liveContent],
+  props: {
+    channel: String
+  },
+  computed: {
+    caption() {
+      return channelText(this.channel, this.content);
+    }
+  },
+  methods: {
+    copyCaption() {
+      if (this.caption === "") {
+        return;
+      }
+
+      this.$helper.clipboard.write(this.caption);
+      this.$panel.notification.success("Text kopiert");
+    }
+  }
+};
+
+/**
+ * Downloads the media of the current channel as a single zip file,
+ * renumbered in the order they appear in the post. Needs the `page`
+ * and `channel` props.
+ */
+const channelDownload = {
+  mixins: [liveContent],
+  props: {
+    channel: String,
+    page: String
+  },
+  data() {
+    return {
+      isDownloading: false
+    };
+  },
+  computed: {
+    endpoint() {
+      const base = String(this.$panel.api.endpoint ?? "/api").replace(
+        /\/+$/,
+        ""
+      );
+
+      return base + "/garzelice-social/media";
+    },
+    media() {
+      return channelMedia(this.channel, this.content);
+    },
+    /**
+     * `channelMedia()` returns uuid strings since Kirby 6
+     * (before, file objects that were reduced to their uuid)
+     */
+    uuids() {
+      return this.media.filter((uuid) => typeof uuid === "string");
+    }
+  },
+  methods: {
+    async downloadMedia() {
+      if (this.isDownloading === true || this.uuids.length === 0) {
+        return;
+      }
+
+      this.isDownloading = true;
+
+      try {
+        await saveFile(
+          await fetch(this.endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/json",
+              "x-csrf": this.$panel.system.csrf,
+              "x-language": this.$panel.language.code
+            },
+            body: JSON.stringify({
+              page: this.page,
+              channel: this.channel,
+              files: this.uuids
+            })
+          })
+        );
+      } catch (error) {
+        this.$panel.notification.error(error);
+      } finally {
+        this.isDownloading = false;
+      }
+    }
+  }
+};
+
+/**
  * The download filename from a `Content-Disposition` header, with a
  * fallback in case the header is missing
  */
@@ -327,6 +436,32 @@ const filename = (header) => {
   const match = String(header ?? "").match(/filename="?([^";]+)"?/i);
 
   return match ? match[1] : "media.zip";
+};
+
+/**
+ * Hands a file response to the browser as a download, using the
+ * filename from its `Content-Disposition` header
+ */
+const saveFile = async (response) => {
+  if (response.ok === false) {
+    const data = await response.json().catch(() => null);
+
+    throw new Error(data?.message ?? "Download fehlgeschlagen");
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename(response.headers.get("content-disposition"));
+
+  document.body.append(link);
+  link.click();
+  link.remove();
+
+  // give the browser a moment to start the download
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 /**
@@ -1289,7 +1424,10 @@ panel.plugin("garzelice/social", {
             this.$panel.dialog.open({
               component: "k-newsletter-preview-dialog",
               props: {
-                html: data.html,
+                html: `
+                Hallo
+                ${data.html}
+                `,
                 title: `Newsletter-Vorschau: ${data.title ?? ""}`.trim()
               }
             });
@@ -1486,19 +1624,11 @@ panel.plugin("garzelice/social", {
      * included – exactly what the preview shows.
      */
     "copy-text": {
+      mixins: [channelCaption],
       props: {
-        channel: String,
         disabled: Boolean,
         icon: String,
         text: String
-      },
-      computed: {
-        content() {
-          return this.$panel.content.versions()?.changes ?? {};
-        },
-        caption() {
-          return channelText(this.channel, this.content);
-        }
       },
       template: `
 				<k-button
@@ -1507,19 +1637,9 @@ panel.plugin("garzelice/social", {
 					:disabled="disabled || caption === ''"
 					size="sm"
 					variant="filled"
-					@click="copy"
+					@click="copyCaption"
 				/>
-			`,
-      methods: {
-        copy() {
-          if (this.caption === "") {
-            return;
-          }
-
-          this.$helper.clipboard.write(this.caption);
-          this.$panel.notification.success("Text kopiert");
-        }
-      }
+			`
     },
 
     /**
@@ -1527,40 +1647,11 @@ panel.plugin("garzelice/social", {
      * renumbered in the order they appear in the post.
      */
     "download-media": {
+      mixins: [channelDownload],
       props: {
-        channel: String,
         disabled: Boolean,
         icon: String,
-        page: String,
         text: String
-      },
-      data() {
-        return {
-          isDownloading: false
-        };
-      },
-      computed: {
-        content() {
-          return this.$panel.content.versions()?.changes ?? {};
-        },
-        endpoint() {
-          const base = String(this.$panel.api.endpoint ?? "/api").replace(
-            /\/+$/,
-            ""
-          );
-
-          return base + "/garzelice-social/media";
-        },
-        media() {
-          return channelMedia(this.channel, this.content);
-        },
-        /**
-         * `channelMedia()` returns uuid strings since Kirby 6
-         * (before, file objects that were reduced to their uuid)
-         */
-        uuids() {
-          return this.media.filter((uuid) => typeof uuid === "string");
-        }
       },
       template: `
 				<k-button
@@ -1569,63 +1660,9 @@ panel.plugin("garzelice/social", {
 					:disabled="disabled || isDownloading || uuids.length === 0"
 					size="sm"
 					variant="filled"
-					@click="download"
+					@click="downloadMedia"
 				/>
-			`,
-      methods: {
-        async download() {
-          if (this.isDownloading === true || this.uuids.length === 0) {
-            return;
-          }
-
-          this.isDownloading = true;
-
-          try {
-            const response = await fetch(this.endpoint, {
-              method: "POST",
-              credentials: "same-origin",
-              headers: {
-                "content-type": "application/json",
-                "x-csrf": this.$panel.system.csrf,
-                "x-language": this.$panel.language.code
-              },
-              body: JSON.stringify({
-                page: this.page,
-                channel: this.channel,
-                files: this.uuids
-              })
-            });
-
-            if (response.ok === false) {
-              const data = await response.json().catch(() => null);
-
-              throw new Error(
-                data?.message ?? "Download fehlgeschlagen"
-              );
-            }
-
-            const blob = await response.blob();
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-
-            link.href = url;
-            link.download = filename(
-              response.headers.get("content-disposition")
-            );
-
-            document.body.append(link);
-            link.click();
-            link.remove();
-
-            // give the browser a moment to start the download
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-          } catch (error) {
-            this.$panel.notification.error(error);
-          } finally {
-            this.isDownloading = false;
-          }
-        }
-      }
+			`
     },
 
     /**
@@ -1634,10 +1671,18 @@ panel.plugin("garzelice/social", {
      * saved content, so unsaved changes would be missing from it.
      */
     "telegram-send": {
+      mixins: [channelCaption, channelDownload],
       props: {
+        copy: {
+          type: Object,
+          default: () => ({})
+        },
         disabled: Boolean,
+        download: {
+          type: Object,
+          default: () => ({})
+        },
         icon: String,
-        page: String,
         text: String
       },
       data() {
@@ -1646,14 +1691,36 @@ panel.plugin("garzelice/social", {
         };
       },
       template: `
-				<k-button
-					:icon="isLoading ? 'loader' : icon"
-					:text="text"
-					:disabled="disabled || isLoading"
-					size="sm"
-					variant="filled"
-					@click="send"
-				/>
+				<k-button-group layout="collapsed">
+  				<k-button
+  					:icon="isLoading ? 'loader' : icon"
+  					:text="text"
+  					:disabled="disabled || isLoading"
+  					size="sm"
+  					variant="filled"
+  					@click="send"
+  				/>
+						<k-button
+							icon="dots"
+							size="sm"
+							variant="filled"
+							@click="$refs.dropdown.toggle($event.currentTarget)"
+						/>
+						<k-dropdown ref="dropdown" align-x="end">
+							<k-dropdown-item
+								:icon="copy.icon"
+								:text="copy.text"
+								:disabled="disabled || caption === ''"
+								@click="copyCaption"
+							/>
+							<k-dropdown-item
+								:icon="download.icon"
+								:text="download.text"
+								:disabled="disabled || isDownloading || uuids.length === 0"
+								@click="downloadMedia"
+							/>
+						</k-dropdown>
+					</k-button-group>
 			`,
       methods: {
         async send() {
