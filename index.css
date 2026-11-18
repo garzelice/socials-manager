@@ -451,7 +451,7 @@ table:has([data-column-id="assignee"]) {
 /* Chat header */
 .k-telegram-chat-header {
   align-items: center;
-  background: var(--color-background);
+  background: light-dark(var(--color-gray-200), var(--color-gray-900));
   border-bottom: var(--spacing-px) solid var(--telegram-color-border);
   display: flex;
   gap: var(--spacing-2);
@@ -526,6 +526,7 @@ table:has([data-column-id="assignee"]) {
 }
 
 .k-telegram-bubble-media .k-telegram-body {
+  background: light-dark(var(--color-gray-200), var(--color-gray-900));
   padding: var(--spacing-2) var(--spacing-3) var(--spacing-2);
 }
 
