@@ -1,0 +1,8 @@
+# Build tooling
+# -------------
+
+node_modules/
+
+# Written by `npm run dev` and removed when the dev server stops.
+# Kirby loads it instead of index.js while it exists.
+index.dev.*

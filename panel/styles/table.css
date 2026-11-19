@@ -1,0 +1,205 @@
+/**
+ * Styling for the merged posts table on the Posts page
+ * (`site/blueprints/pages/posts.yml`), following the wireframe
+ * `wireframes/index.html`
+ */
+
+table:has([data-column-id="assignee"]) {
+
+  .k-field-name-posts tbody tr,
+  .k-field-name-posts_archive tbody tr {
+    height: 4rem;
+  }
+
+  .k-table-cell:has(.k-frame),
+  .k-table-column:nth-child(3) {
+    width: 4rem !important;
+
+    &>* {
+      height: 4rem;
+      width: 4rem
+    }
+  }
+}
+
+
+/* ---- Drag handle column ------------------------------------------
+   `k-table` renders a leading `#` index column for list fields,
+   which the wireframe doesn't have. But that column is also where
+   Kirby puts the drag & drop handle. So keep a slim column, hide
+   the numbers, and let the handle appear on row hover. */
+
+.k-field-name-posts .k-table .k-table-index-column {
+  display: table-cell;
+  width: 2.5rem;
+  padding: 0;
+  text-align: center;
+}
+
+/* no row numbers */
+.k-field-name-posts .k-table .k-table-index-column .k-table-index {
+  display: none;
+}
+
+/* keep the "#" out of the header */
+.k-field-name-posts .k-table thead .k-table-index-column {
+  color: transparent;
+}
+
+/* ---- Archive table -----------------------------------------------
+   The archive is not sortable, so it doesn't need the drag handle
+   column: hide it entirely like the wireframe. */
+
+.k-field-name-posts_archive .k-table .k-table-index-column {
+  display: none;
+}
+
+/* ---- Reset link for manual sorting -------------------------------- */
+
+.k-column:has(.k-sort-key-reset) {
+  margin-top: calc(-1 * var(--spacing-4));
+
+  .k-sort-key-reset .k-field-header {
+    display: none;
+  }
+
+  .k-sort-key-reset .k-text {
+    color: var(--color-text-dimmed);
+  }
+}
+
+/* ---- Status chip ------------------------------------------------- */
+
+.k-table-cell:has(.k-post-chip) {
+  padding: 0.5rem;
+}
+
+.k-post-chip.k-tag {
+  max-width: 100%;
+  width: fit-content;
+}
+
+.k-post-chip .k-tag-text {
+  display: inline-flex;
+  align-items: center;
+}
+
+.k-post-chip-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--theme-color-600, var(--color-gray-500));
+  flex-shrink: 0;
+  margin-inline-end: 0.35rem;
+}
+
+/* the light tag has no theme color, so its dot stays gray */
+.k-post-chip.k-tag[data-theme="light"] .k-post-chip-dot {
+  background: var(--color-gray-500);
+}
+
+/* ---- Zuständig --------------------------------------------------- */
+
+.k-table-cell:has(.k-post-user-group) {
+  padding: 0.25rem;
+}
+
+.k-post-user-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.k-post-user {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.k-post-user-avatar {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--color-gray-300);
+  color: var(--color-gray-700);
+  display: grid;
+  place-items: center;
+  font-size: 0.625rem;
+  font-weight: var(--font-bold);
+  flex-shrink: 0;
+}
+
+.k-post-user-avatar--review {
+  background: none;
+  outline: 1px solid var(--color-gray-400);
+  color: var(--color-text-dimmed);
+}
+
+.k-post-user-avatar--review .k-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.k-post-user-name {
+  font-size: var(--text-sm);
+  color: var(--color-text-dimmed);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.k-post-user--review .k-post-user-name {
+  font-size: var(--text-xs);
+}
+
+/* empty state: dashed placeholder avatar for "Niemand" */
+.k-post-user[data-empty="true"] .k-post-user-avatar {
+  background: none;
+  outline: 1px dashed var(--color-gray-400);
+  color: var(--color-gray-500);
+}
+
+/* ---- Termin ------------------------------------------------------ */
+
+.k-post-date {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding-block: var(--spacing-1);
+  margin: 0 auto 0 0.5rem;
+  width: fit-content;
+}
+
+.k-post-date-main {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.k-post-date-sub {
+  font-size: 0.65rem;
+  color: var(--color-text-dimmed);
+  white-space: nowrap;
+}
+
+/* rough dates get the fuzzy look of the wireframe */
+.k-post-date[data-fuzzy="true"] {
+  background: light-dark(color-mix(in srgb, var(--color-yellow-400) 30%, var(--color-white)),
+      color-mix(in srgb, var(--color-yellow-600) 20%, var(--color-gray-850)));
+  border: 1px dashed light-dark(var(--color-yellow-750), var(--color-yellow-600));
+  border-radius: var(--rounded-sm);
+  padding: var(--spacing-1) var(--spacing-2);
+  width: fit-content;
+}
+
+.k-post-date[data-fuzzy="true"] .k-post-date-main {
+  color: light-dark(var(--color-yellow-900), var(--color-yellow-200));
+}
+
+.k-post-date[data-fuzzy="true"] .k-post-date-sub {
+  color: light-dark(var(--color-yellow-800), var(--color-yellow-400));
+}
+

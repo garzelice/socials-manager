@@ -1,0 +1,19 @@
+{
+  "name": "garzelice-social-panel",
+  "private": true,
+  "type": "module",
+  "description": "Panel sources of the garzelice/social plugin, bundled by kirbyup into index.js and index.css",
+  "scripts": {
+    "dev": "kirbyup dev panel/index.ts",
+    "build": "kirbyup panel/index.ts",
+    "typecheck": "vue-tsc --noEmit",
+    "check": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "kirby-types": "^2.0.0-beta.7",
+    "kirbyup": "^4.0.0-beta.2",
+    "typescript": "~5.9.3",
+    "vue": "^3.5.45",
+    "vue-tsc": "^3.3.14"
+  }
+}

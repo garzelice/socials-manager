@@ -22,8 +22,26 @@ and handed to listmonk with `content_type: "markdown"`. listmonk renders that
 markdown into the HTML email clients display, and its campaign template wraps
 it – so the design of the email lives in listmonk, not in this plugin.
 
-Nothing here runs a compiler. The server needs neither Node.js nor any other
+Nothing here runs a compiler on the server. The Panel code is bundled by
+[kirbyup](https://kirbyup.getkirby.com) from `panel/` into `index.js` and
+`index.css`, and both are committed – the server needs neither Node.js nor a
 build step, which is why the same buttons work on shared hosting.
+
+Node is only needed when the Panel code changes (Node.js 24 or newer, the
+version kirbyup 4 is built for):
+
+```sh
+cd site/plugins/garzelice-social
+npm install          # once
+npm run dev          # runs the Panel from a dev server with hot reload
+npm run build        # writes index.js and index.css
+npm run typecheck    # vue-tsc over panel/
+```
+
+The bundle has to live in the plugin root because Kirby loads exactly one
+`index.js` and one `index.css` per plugin. `panel/` is source and never reaches
+the browser; `index.dev.*` files are created by the dev server and are
+gitignored.
 
 ### Buttons
 

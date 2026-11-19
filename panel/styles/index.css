@@ -1,0 +1,9 @@
+/**
+ * Plugin styles, bundled by kirbyup into `index.css`.
+ *
+ * The parts are split by the components they style, the import order
+ * matches the order the styles were written in.
+ */
+@import "./table.css";
+@import "./previews.css";
+@import "./dialogs.css";
