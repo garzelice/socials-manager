@@ -264,6 +264,47 @@ expect('both mixed files are attached', array_keys(array_filter(
 )), ['file0', 'file1']);
 
 /**
+ * An oversized upload is refused with a readable error before anything
+ * goes out. The size is overridden on a real file, so the check does not
+ * depend on the size of the fixture video.
+ */
+$videoFile = $videoPage->files()->filterBy('type', 'video')->first();
+
+$oversized = new class ([
+	'filename' => $videoFile->filename(),
+	'parent'   => $videoPage,
+]) extends \Kirby\Cms\File {
+	public function size(): int
+	{
+		return 60 * 1024 * 1024;
+	}
+};
+
+$oversizedSend = new class ($videoPage, $options, $oversized) extends FakeTelegram {
+	public function __construct($page, array $options, protected \Kirby\Cms\File $file)
+	{
+		parent::__construct($page, $options);
+	}
+
+	public function media(): array
+	{
+		return [$this->file];
+	}
+};
+
+$oversizedMessage = '';
+
+try {
+	$oversizedSend->send();
+} catch (\Throwable $e) {
+	$oversizedMessage = $e->getMessage();
+}
+
+expect('an oversized video is refused with its filename', str_contains($oversizedMessage, $videoFile->filename()), true);
+expect('the refusal names the video limit', preg_match('/50\s+MB/u', $oversizedMessage), 1);
+expect('the refusal happens before the upload', array_column($oversizedSend->log, 0), ['getChat']);
+
+/**
  * The download of the same mixed media keeps the block order and the
  * file extensions, so a video never gets renamed to an image.
  */

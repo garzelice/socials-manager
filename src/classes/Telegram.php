@@ -6,6 +6,7 @@ use CURLFile;
 use Kirby\Cms\Block;
 use Kirby\Cms\File;
 use Kirby\Cms\Page;
+use Kirby\Filesystem\F;
 
 /**
  * Sends a social media post to a Telegram group through the Bot API.
@@ -403,7 +404,9 @@ class Telegram
 				'%s is %s, but Telegram accepts at most %s for %s uploads',
 				$file->filename(),
 				$file->niceSize(),
-				$file->niceSize($max),
+				// File::niceSize() takes a locale, not a byte count; the
+				// limit is a number and is formatted as one directly
+				F::niceSize($max, false),
 				$this->isVideo($file) === true ? 'video' : 'photo'
 			));
 		}
