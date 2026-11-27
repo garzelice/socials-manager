@@ -15,6 +15,12 @@ primary action. The text and media are resolved the same way the previews do,
 from the live content – unsaved changes included. The zip itself is built on
 the server from the original files.
 
+Both channels work with images **and** videos. A video block contributes its
+video to the download, the overwrite fields and the Telegram send; only the
+previews show its poster, with a play badge, so a video cannot be mistaken
+for a still image. The overwrite fields keep their `*_images` names for
+compatibility with existing content, but they accept any media file.
+
 ## Newsletter
 
 The newsletter is **markdown**. The blocks of a post are converted to markdown
@@ -339,7 +345,8 @@ The text and the media are resolved the same way the preview and the copy
 button resolve them: the channel's own `telegram_text` / `telegram_images`
 fields when the overwrite toggle is on, the flattened blocks otherwise. A
 video block sends its video, an image block its image – the poster of a video
-is never sent.
+is never sent. Switching the overwrite toggle on copies the real media of
+the blocks, so videos survive the copy into the files field.
 
 - **No media** → the text as a `sendMessage`.
 - **One media** → a `sendPhoto` or `sendVideo`.
@@ -356,10 +363,10 @@ request, because the file travels through this server to the bot api.
 
 Before the actual send, the confirm dialog shows the target group (its title
 comes from a `getChat` call, which doubles as the check that the bot can see
-the group), the resolved text and the media count. Every answer of the Bot API
-is checked for its top-level `ok`; a refusal is reported with Telegram's own
-description, so a bot that was not added to the group fails loudly instead of
-silently.
+the group), the resolved text and how many photos and videos would go out.
+Every answer of the Bot API is checked for its top-level `ok`; a refusal is
+reported with Telegram's own description, so a bot that was not added to the
+group fails loudly instead of silently.
 
 ## Tests
 
@@ -372,5 +379,8 @@ A plain PHP script with no framework behind it (there is no test runner in this
 project) that runs the client against a fake transport: no listmonk instance has
 to be reachable and no campaign is created, sent or deleted. It asserts the
 exact shape of what would go over the wire – paths, payload keys, request order –
-and the campaign link the send button opens. It exits non-zero on the first wrong
-check, so it can sit in a deploy step.
+and the campaign link the send button opens. The Telegram script also checks
+that a video block sends its video (not its poster), that mixed photo/video
+groups keep their types, and that the zip export keeps `.jpg` / `.mp4`
+extensions. Both scripts exit non-zero on the first wrong check, so they can
+sit in a deploy step.

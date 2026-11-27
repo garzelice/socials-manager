@@ -67,14 +67,23 @@ watch(slides, () => {
           class="k-instagram-slides"
           :style="{ transform: 'translateX(-' + current * 100 + '%)' }"
         >
-          <k-image-frame
+          <figure
             v-for="(slide, index) in slides"
             :key="String(slide.src) + index"
-            :src="slide.src"
-            :alt="slide.alt"
-            cover
-            :ratio="slide.ratio || '4/5'"
-          />
+            class="k-instagram-slide"
+          >
+            <k-image-frame
+              v-if="slide.src"
+              :src="slide.src"
+              :alt="slide.alt"
+              cover
+              :ratio="slide.ratio || '4/5'"
+            />
+            <div v-else class="k-social-video-empty"></div>
+            <span v-if="slide.type === 'video'" class="k-social-play">
+              <k-icon type="play" />
+            </span>
+          </figure>
         </div>
 
         <template v-if="isCarousel">

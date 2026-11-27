@@ -13,9 +13,10 @@ interface SocialOverwriteFieldInstance {
 }
 
 /**
- * Copies the text and the files of the blocks into the channel's own
+ * Copies the text and the media of the blocks into the channel's own
  * fields when the overwrite toggle is switched on, so the editor starts
- * from what the post already says.
+ * from what the post already says. `flattenBlocks()` puts the actual
+ * videos into `files` (not their posters), so they survive the copy.
  */
 export const socialOverwriteField: PanelComponentExtension = {
   extends: "k-toggle-field",

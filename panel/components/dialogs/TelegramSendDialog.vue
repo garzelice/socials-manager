@@ -3,8 +3,8 @@ import { computed } from "vue";
 
 /**
  * Dialog that confirms the Telegram send: the target group, what would
- * go out (media count, the resolved text) and how the text rides along
- * – as caption on the first media or as its own message.
+ * go out (photos and videos, the resolved text) and how the text rides
+ * along – as caption on the first media or as its own message.
  *
  * Everything comes from the server's preview of the saved content, so
  * the dialog shows what will actually be posted.
@@ -14,18 +14,22 @@ const props = withDefaults(
     asCaption?: boolean;
     chat?: { title?: string };
     media?: number;
+    photos?: number;
     size?: string;
     text?: string;
     title?: string;
+    videos?: number;
     visible?: boolean;
   }>(),
   {
     asCaption: false,
     chat: () => ({}),
     media: 0,
+    photos: 0,
     size: "medium",
     text: "",
     title: "Telegram senden",
+    videos: 0,
     visible: true
   }
 );
@@ -42,14 +46,28 @@ const how = computed(() => {
     return "Keine Medien im Post – nur der Text wird gesendet.";
   }
 
-  const media =
-    props.media === 1 ? "1 Medium wird" : `${props.media} Medien werden`;
+  const parts: string[] = [];
 
+  if (props.photos > 0) {
+    parts.push(props.photos === 1 ? "1 Bild" : `${props.photos} Bilder`);
+  }
+
+  if (props.videos > 0) {
+    parts.push(props.videos === 1 ? "1 Video" : `${props.videos} Videos`);
+  }
+
+  // older previews only reported a total
+  if (parts.length === 0) {
+    parts.push(props.media === 1 ? "1 Medium" : `${props.media} Medien`);
+  }
+
+  const media = parts.join(" und ");
+  const verb = props.media === 1 ? "wird" : "werden";
   const text = props.text
-    ? `, dazu der Text${props.asCaption ? " als Bildunterschrift" : " als eigene Nachricht"}`
+    ? `, dazu der Text${props.asCaption ? " als Beschriftung" : " als eigene Nachricht"}`
     : "";
 
-  return `${media}${text}.`;
+  return `${media} ${verb}${text}.`;
 });
 </script>
 

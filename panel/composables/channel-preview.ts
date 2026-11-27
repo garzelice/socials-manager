@@ -27,7 +27,11 @@ export const useChannelPreview = (
 
   const { resolveImage } = useResolvedItems(uuids);
   const slides = computed<Slide[]>(() =>
-    images.value.map(resolveImage).filter((slide) => slide.src)
+    images.value
+      .map(resolveImage)
+      // a video without a poster still gets a slide, so it can be
+      // shown as a placeholder with a play badge
+      .filter((slide) => slide.src !== null || slide.type === "video")
   );
 
   return { content, text, images, uuids, slides };

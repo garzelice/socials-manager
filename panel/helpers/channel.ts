@@ -49,12 +49,13 @@ export const channelMedia = (
 };
 
 /**
- * The images a channel preview shows, in the order they appear in the
+ * The slides a channel preview shows, in the order they appear in the
  * post: the channel's own files field when the overwrite toggle is on,
- * otherwise the images of the post's blocks.
+ * otherwise the media of the post's blocks.
  *
  * Same source as `channelMedia()`, but with everything a preview can
- * render, including images that live at a web url instead of a file.
+ * render: videos by their poster, and images that live at a web url
+ * instead of a file.
  */
 export const channelImages = (
   channel: string | undefined,

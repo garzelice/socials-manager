@@ -57,12 +57,20 @@ export const asImageDefs = (value: unknown): ImageDef[] => {
       return [];
     }
 
+    // a video file's own url points at the video, not an image the
+    // preview could show; its poster/thumbnail comes from `image`
+    const isVideo =
+      typeof file.mime === "string" && file.mime.startsWith("video/");
+
     return [
       {
         uuid: file.uuid,
         alt: asText(file.text ?? file.filename),
         ratio: "",
-        src: file.image?.url ?? file.url ?? null
+        src: isVideo
+          ? file.image?.url ?? null
+          : file.image?.url ?? file.url ?? null,
+        type: isVideo === true ? "video" : undefined
       }
     ];
   });
@@ -70,10 +78,11 @@ export const asImageDefs = (value: unknown): ImageDef[] => {
 
 /**
  * Flattens blocks into what the previews and the overwrite toggle need:
- * one caption, previewable images and the original files
+ * one caption, previewable slides and the actual media files
  *
- * Blocks without a text of their own, image captions and the video
- * itself only contribute their poster image
+ * A video block contributes its poster to the previews (which show a play
+ * badge over it), but its video to `files` – export, overwrite and the
+ * Telegram send work with the video, never with its poster.
  */
 export const flattenBlocks = (
   blocks: unknown
@@ -97,22 +106,30 @@ export const flattenBlocks = (
       text.push(part);
     }
 
-    // image blocks carry a file, video blocks their poster
-    const file =
-      firstFile(block?.content?.image) ?? firstFile(block?.content?.poster);
+    const isVideo = block?.type === "video";
+    const file = firstFile(
+      isVideo ? block?.content?.video : block?.content?.image
+    );
+    const poster = isVideo ? firstFile(block?.content?.poster) : null;
     // images can point to a web url instead, videos never can
-    const external =
-      block?.type === "video" ? "" : asText(block?.content?.src);
+    const external = isVideo ? "" : asText(block?.content?.src);
+
+    // a video is shown through its poster; a poster-less video still
+    // gets a slide so the preview can show a placeholder with a play badge
+    const previewFile = isVideo ? (poster ?? file) : file;
     // since Kirby 6 the file is only a uuid, its url and text come
     // from the resolved item props (`$helper.items()`) instead
-    const src = file?.image?.url || file?.url || external || null;
+    const src = isVideo
+      ? poster?.image?.url || poster?.url || null
+      : file?.image?.url || file?.url || external || null;
 
-    if (src !== null || file !== null) {
+    if (src !== null || previewFile !== null) {
       images.push({
-        uuid: file?.uuid ?? null,
-        alt: asText(block?.content?.alt) || asText(file?.text),
+        uuid: previewFile?.uuid ?? null,
+        alt: asText(block?.content?.alt) || asText(previewFile?.text),
         ratio: asText(block?.content?.ratio),
-        src
+        src,
+        type: isVideo ? "video" : "image"
       });
     }
 

@@ -63,7 +63,9 @@ const send = async (): Promise<void> => {
       asCaption?: boolean;
       chat?: { title?: string };
       media?: number;
+      photos?: number;
       text?: string;
+      videos?: number;
     }>("garzelice-social/telegram/preview", { page: props.page });
 
     panel.dialog.open({
@@ -72,7 +74,9 @@ const send = async (): Promise<void> => {
         asCaption: preview?.asCaption === true,
         chat: preview?.chat ?? {},
         media: preview?.media ?? 0,
-        text: preview?.text ?? ""
+        photos: preview?.photos ?? 0,
+        text: preview?.text ?? "",
+        videos: preview?.videos ?? 0
       },
       on: {
         // the dialog stays open until the post went

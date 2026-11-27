@@ -109,11 +109,16 @@ onMounted(() => {
               class="k-telegram-slide"
             >
               <k-image-frame
+                v-if="slide.src"
                 :src="slide.src"
                 :alt="slide.alt"
                 cover
                 :ratio="slide.ratio"
               />
+              <div v-else class="k-social-video-empty"></div>
+              <span v-if="slide.type === 'video'" class="k-social-play">
+                <k-icon type="play" />
+              </span>
               <span v-if="slide.hidden" class="k-telegram-slide-hidden">
                 +{{ slide.hidden }}
               </span>

@@ -1,5 +1,5 @@
 import { reactive, watch, type WatchSource } from "vue";
-import type { ImageDef, ResolvedItem, Slide } from "~/types";
+import type { ImageDef, MediaType, ResolvedItem, Slide } from "~/types";
 import { useHelper, usePanel } from "./panel";
 
 /**
@@ -38,17 +38,25 @@ export const useResolvedItems = (uuids: WatchSource<string[]>) => {
   watch(uuids, resolveItems, { immediate: true });
 
   /**
-   * One image definition plus its resolved item props as a slide:
-   * the url and the alt text come from the item when the image
-   * definition cannot derive them itself
+   * One media definition plus its resolved item props as a slide:
+   * the url and the alt text come from the item when the definition
+   * cannot derive them itself. A video is always shown through a
+   * poster/thumbnail – an item's `url` would point at the video file.
    */
   const resolveImage = (image: ImageDef): Slide => {
     const item = typeof image.uuid === "string" ? resolved[image.uuid] : null;
+    const isVideo =
+      image.type === "video" ||
+      (typeof item?.mime === "string" && item.mime.startsWith("video/"));
+    const type: MediaType = isVideo === true ? "video" : "image";
 
     return {
       alt: image.alt || (item?.text ?? item?.filename ?? ""),
       ratio: image.ratio,
-      src: image.src ?? (item?.image?.url ?? item?.url ?? null)
+      src: isVideo === true
+        ? image.src ?? item?.image?.url ?? null
+        : image.src ?? item?.image?.url ?? item?.url ?? null,
+      type
     };
   };
 

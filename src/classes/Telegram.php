@@ -97,13 +97,22 @@ class Telegram
 	 */
 	public function preview(): array
 	{
-		$text  = $this->text();
-		$media = $this->media();
+		$text   = $this->text();
+		$media  = $this->media();
+		$videos = 0;
+
+		foreach ($media as $file) {
+			if ($this->isVideo($file) === true) {
+				$videos++;
+			}
+		}
 
 		return [
 			'chat'      => $this->chat(),
 			'text'      => $text,
 			'media'     => count($media),
+			'photos'    => count($media) - $videos,
+			'videos'    => $videos,
 			'asCaption' =>
 				$media !== [] &&
 				$text !== '' &&

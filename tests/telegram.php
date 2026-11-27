@@ -211,6 +211,85 @@ expect('the photo is attached', get_class($single->log[1][1]['photo'] ?? null), 
 expect('the caption rides on the photo', $single->log[1][1]['caption'] ?? null, $single->text());
 
 /**
+ * A video block contributes its video, not its poster: to the media list,
+ * to the preview counts and to the send itself.
+ */
+$videoPage = $kirby->page('posts/mauzen-is-coming');
+
+expect('a post with a video block', is_object($videoPage) ? $videoPage->id() : null, 'posts/mauzen-is-coming');
+
+$videoMedia = (new FakeTelegram($videoPage, $options))->media();
+
+expect('a video block contributes its video', array_map(
+	fn ($file) => $file->filename(),
+	$videoMedia
+), ['01.mp4']);
+expect('the video is a video, not an image', array_map(
+	fn ($file) => $file->type(),
+	$videoMedia
+), ['video']);
+
+$videoPreview = (new FakeTelegram($videoPage, $options))->preview();
+
+expect('the preview counts the video', $videoPreview['videos'] ?? null, 1);
+expect('the preview counts no photo', $videoPreview['photos'] ?? null, 0);
+
+$videoSend = new FakeTelegram($videoPage, $options);
+$videoSend->send();
+
+expect('a single video goes out alone', array_column($videoSend->log, 0), ['getChat', 'sendVideo']);
+expect('the video is attached', get_class($videoSend->log[1][1]['video'] ?? null), 'CURLFile');
+expect('the caption rides on the video', $videoSend->log[1][1]['caption'] ?? null, $videoSend->text());
+
+/**
+ * Photos and videos in one send: one media group with mixed item types.
+ */
+$mixed = new class ($videoPage, $options) extends FakeTelegram {
+	public function media(): array
+	{
+		return [$this->page->files()->filterBy('type', 'image')->first(), ...parent::media()];
+	}
+};
+
+$mixed->send();
+
+expect('mixed media use one group', array_column($mixed->log, 0), ['getChat', 'sendMediaGroup']);
+
+$mixedItems = json_decode($mixed->log[1][1]['media'] ?? '', true);
+
+expect('a photo and a video keep their types', array_column($mixedItems, 'type'), ['photo', 'video']);
+expect('both mixed files are attached', array_keys(array_filter(
+	$mixed->log[1][1],
+	fn ($value) => $value instanceof CURLFile
+)), ['file0', 'file1']);
+
+/**
+ * The download of the same mixed media keeps the block order and the
+ * file extensions, so a video never gets renamed to an image.
+ */
+$zip = new \Kirby\Garzelice\MediaZip($videoPage, [
+	$videoPage->files()->filterBy('type', 'image')->first(),
+	...$videoMedia,
+], 'telegram');
+
+$zip->response();
+
+$zipPath = (new ReflectionProperty($zip, 'path'))->getValue($zip);
+$archive = new ZipArchive();
+$archive->open($zipPath);
+
+$names = [];
+
+for ($index = 0; $index < $archive->numFiles; $index++) {
+	$names[] = $archive->getNameIndex($index);
+}
+
+$archive->close();
+$zip->cleanup();
+
+expect('the zip keeps images and videos with their extensions', $names, ['01.jpg', '02.mp4']);
+
+/**
  * More than 10 media: one group of 10 and one of the rest, the caption
  * only on the first group.
  */

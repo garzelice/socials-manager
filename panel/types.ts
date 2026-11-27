@@ -45,31 +45,39 @@ export interface FileRef {
   filename?: string;
   text?: string;
   image?: { url?: string | null } | null;
+  mime?: string;
   [key: string]: unknown;
 }
 
+/** Whether a preview slide shows an image or a video (by its poster). */
+export type MediaType = "image" | "video";
+
 /**
- * An image the previews can render: the uuid is resolved into item props
- * by `$helper.items()`, the rest is derived from the value itself.
+ * An image or a video the previews can render: the uuid is resolved into
+ * item props by `$helper.items()`, the rest is derived from the value
+ * itself. A video's `src` is its poster, never the video file itself.
  */
 export interface ImageDef {
   uuid: string | null;
   alt: string;
   ratio: string;
   src: string | null;
+  type?: MediaType;
 }
 
-/** A rendered preview image, see `useResolvedItems()`. */
+/** A rendered preview slide, see `useResolvedItems()`. */
 export interface Slide {
   alt: string;
   ratio: string;
   src: string | null;
+  type: MediaType;
 }
 
 /** The item props of a file, as `$helper.items()` returns them. */
 export interface ResolvedItem {
   text?: string;
   filename?: string;
+  mime?: string;
   url?: string | null;
   image?: { url?: string | null } | null;
 }

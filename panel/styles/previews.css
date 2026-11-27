@@ -5,6 +5,46 @@
    git history.
    ---------------------------------------------------------------- */
 
+/* Videos are shown through their poster with a play badge, in both the
+   Telegram and the Instagram preview. A video without a poster still
+   gets a slide, so it is never silently dropped from the preview. */
+.k-instagram-slide {
+  position: relative;
+}
+
+.k-social-play {
+  align-items: center;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 50%;
+  color: var(--color-white);
+  display: flex;
+  height: var(--spacing-8);
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--spacing-8);
+  z-index: 1;
+}
+
+.k-social-play .k-icon {
+  height: var(--spacing-6);
+  width: var(--spacing-6);
+}
+
+.k-social-video-empty {
+  align-items: center;
+  aspect-ratio: 4 / 3;
+  background: light-dark(var(--color-gray-300), var(--color-gray-800));
+  display: flex;
+  justify-content: center;
+}
+
+.k-instagram-slide .k-social-video-empty {
+  aspect-ratio: 4 / 5;
+}
+
 .k-instagram-preview .k-instagram-post {
   --instagram-color-border: var(--color-border);
   --instagram-color-text: var(--color-text);
@@ -363,6 +403,7 @@
   inset: 0;
   justify-content: center;
   position: absolute;
+  z-index: 2;
 }
 
 /* Message text */
